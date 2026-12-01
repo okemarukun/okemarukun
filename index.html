@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>okemarukun</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f7f6f1;
+  color: #343b34;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+header {
+  padding: 28px 22px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.logo { font-size: 25px; font-weight: 700; }
+.date { color: #858b80; font-size: 13px; }
+main { padding: 10px 20px 100px; }
+h1 { font-size: 27px; margin: 12px 0 5px; }
+.subtitle { color: #858b80; font-size: 14px; }
+.card {
+  background: white;
+  border-radius: 18px;
+  padding: 20px;
+  margin-top: 20px;
+  box-shadow: 0 3px 15px #00000008;
+}
+.card h2 { font-size: 17px; margin: 0 0 15px; }
+textarea, select {
+  width: 100%;
+  border: 1px solid #e6e6df;
+  border-radius: 12px;
+  padding: 13px;
+  font: inherit;
+  background: #fff;
+}
+textarea { min-height: 110px; resize: vertical; }
+button {
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 18px;
+  background: #647b63;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.save { width: 100%; margin-top: 12px; }
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.stat {
+  background: #edf0e8;
+  padding: 17px;
+  border-radius: 15px;
+}
+.stat strong { display: block; font-size: 25px; }
+.stat span { font-size: 12px; color: #788072; }
+.entry {
+  padding: 13px 0;
+  border-bottom: 1px solid #eeeeea;
+}
+.entry:last-child { border-bottom: 0; }
+.entry small { color: #899083; }
+.entry p { margin: 7px 0 0; white-space: pre-wrap; }
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  background: #ffffffed;
+  border-top: 1px solid #eaeae4;
+  padding: 14px 5px calc(14px + env(safe-area-inset-bottom));
+}
+nav span { font-size: 12px; color: #697264; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">okemarukun.</div>
+  <div class="date" id="today"></div>
+</header>
+
+<main>
+  <h1>My little archive.</h1>
+  <p class="subtitle">日々の小さな記録を、大切に。</p>
+
+  <section class="card">
+    <h2>今日の記録 ✍️</h2>
+    <select id="category">
+      <option>日記</option>
+      <option>読書</option>
+      <option>旅行</option>
+      <option>お金</option>
+      <option>目標</option>
+      <option>アイデア</option>
+    </select>
+    <textarea id="content" placeholder="今日あったこと、思いついたこと、何でも書いてみよう。"></textarea>
+    <button class="save" onclick="saveEntry()">記録を保存する</button>
+  </section>
+
+  <section class="card">
+    <h2>My archive 📚</h2>
+    <div class="stats">
+      <div class="stat">
+        <strong id="count">0</strong>
+        <span>記録した数</span>
+      </div>
+      <div class="stat">
+        <strong id="month">0</strong>
+        <span>今月の記録</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>最近の記録</h2>
+    <div id="entries">
+      <p class="subtitle">まだ記録がありません。最初の記録を残してみましょう。</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <span>⌂ ホーム</span>
+  <span>＋ 記録</span>
+  <span>▤ アーカイブ</span>
+  <span>◎ マイページ</span>
+</nav>
+
+<script>
+const key = "okemarukun_entries";
+let entries = JSON.parse(localStorage.getItem(key) || "[]");
+
+document.getElementById("today").textContent =
+  new Date().toLocaleDateString("ja-JP", {
+    year: "numeric", month: "long", day: "numeric"
+  });
+
+function saveEntry() {
+  const content = document.getElementById("content").value.trim();
+  const category = document.getElementById("category").value;
+
+  if (!content) {
+    alert("記録を入力してください！");
+    return;
+  }
+
+  entries.unshift({
+    content,
+    category,
+    date: new Date().toISOString()
+  });
+
+  localStorage.setItem(key, JSON.stringify(entries));
+  document.getElementById("content").value = "";
+  renderEntries();
+}
+
+function renderEntries() {
+  const container = document.getElementById("entries");
+  document.getElementById("count").textContent = entries.length;
+
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  document.getElementById("month").textContent =
+    entries.filter(e => e.date.slice(0, 7) === currentMonth).length;
+
+  if (entries.length === 0) {
+    container.innerHTML =
+      '<p class="subtitle">まだ記録がありません。最初の記録を残してみましょう。</p>';
+    return;
+  }
+
+  container.innerHTML = entries.map(e => `
+    <div class="entry">
+      <small>${new Date(e.date).toLocaleString("ja-JP")} ・ ${e.category}</small>
+      <p>${escapeHTML(e.content)}</p>
+    </div>
+  `).join("");
+}
+
+function escapeHTML(value) {
+  return value.replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+renderEntries();
+</script>
+</body>
+</html>
