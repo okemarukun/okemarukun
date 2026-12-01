@@ -14,44 +14,26 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
 header {
-  padding: 28px 22px 18px;
+  padding: 25px 22px 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.logo { font-size: 25px; font-weight: 700; }
-.date { color: #858b80; font-size: 13px; }
-main { padding: 10px 20px 100px; }
+.logo { font-size: 24px; font-weight: 750; }
+.date { font-size: 12px; color: #858b80; }
+main { padding: 12px 20px 110px; }
+.page { display: none; }
+.page.active { display: block; }
 h1 { font-size: 27px; margin: 12px 0 5px; }
+h2 { font-size: 18px; margin: 0 0 15px; }
 .subtitle { color: #858b80; font-size: 14px; }
 .card {
   background: white;
   border-radius: 18px;
   padding: 20px;
-  margin-top: 20px;
+  margin-top: 17px;
   box-shadow: 0 3px 15px #00000008;
 }
-.card h2 { font-size: 17px; margin: 0 0 15px; }
-textarea, select {
-  width: 100%;
-  border: 1px solid #e6e6df;
-  border-radius: 12px;
-  padding: 13px;
-  font: inherit;
-  background: #fff;
-}
-textarea { min-height: 110px; resize: vertical; }
-button {
-  border: 0;
-  border-radius: 12px;
-  padding: 13px 18px;
-  background: #647b63;
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.save { width: 100%; margin-top: 12px; }
 .stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -62,15 +44,52 @@ button {
   padding: 17px;
   border-radius: 15px;
 }
-.stat strong { display: block; font-size: 25px; }
+.stat strong { display: block; font-size: 27px; }
 .stat span { font-size: 12px; color: #788072; }
+textarea, select, input {
+  width: 100%;
+  border: 1px solid #e6e6df;
+  border-radius: 12px;
+  padding: 13px;
+  font: inherit;
+  background: white;
+  margin-bottom: 12px;
+}
+textarea { min-height: 130px; resize: vertical; }
+button {
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 18px;
+  background: #647b63;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:active { opacity: .75; }
+.save { width: 100%; }
 .entry {
-  padding: 13px 0;
+  padding: 14px 0;
   border-bottom: 1px solid #eeeeea;
 }
 .entry:last-child { border-bottom: 0; }
 .entry small { color: #899083; }
-.entry p { margin: 7px 0 0; white-space: pre-wrap; }
+.entry p { margin: 8px 0; white-space: pre-wrap; }
+.entry button {
+  padding: 7px 11px;
+  font-size: 12px;
+  background: #e9eee5;
+  color: #536650;
+}
+.empty { color: #92978d; font-size: 14px; }
+.category {
+  display: inline-block;
+  background: #edf0e8;
+  color: #647b63;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
 nav {
   position: fixed;
   bottom: 0;
@@ -80,11 +99,20 @@ nav {
   justify-content: space-around;
   background: #ffffffed;
   border-top: 1px solid #eaeae4;
-  padding: 14px 5px calc(14px + env(safe-area-inset-bottom));
+  padding: 10px 3px calc(10px + env(safe-area-inset-bottom));
 }
-nav span { font-size: 12px; color: #697264; }
+nav button {
+  background: transparent;
+  color: #858b80;
+  padding: 7px 5px;
+  font-size: 11px;
+  flex: 1;
+}
+nav button.active { color: #536d51; font-weight: 750; }
+nav .nav-icon { display: block; font-size: 21px; margin-bottom: 3px; }
 </style>
 </head>
+
 <body>
 <header>
   <div class="logo">okemarukun.</div>
@@ -92,50 +120,128 @@ nav span { font-size: 12px; color: #697264; }
 </header>
 
 <main>
-  <h1>My little archive.</h1>
-  <p class="subtitle">日々の小さな記録を、大切に。</p>
+  <!-- HOME -->
+  <section class="page active" id="home">
+    <h1>My little archive.</h1>
+    <p class="subtitle">日々の小さな記録を、大切に。</p>
 
-  <section class="card">
-    <h2>今日の記録 ✍️</h2>
-    <select id="category">
-      <option>日記</option>
-      <option>読書</option>
-      <option>旅行</option>
-      <option>お金</option>
-      <option>目標</option>
-      <option>アイデア</option>
-    </select>
-    <textarea id="content" placeholder="今日あったこと、思いついたこと、何でも書いてみよう。"></textarea>
-    <button class="save" onclick="saveEntry()">記録を保存する</button>
-  </section>
+    <div class="card">
+      <h2>My archive 📚</h2>
+      <div class="stats">
+        <div class="stat">
+          <strong id="count">0</strong>
+          <span>記録した数</span>
+        </div>
+        <div class="stat">
+          <strong id="month">0</strong>
+          <span>今月の記録</span>
+        </div>
+      </div>
+    </div>
 
-  <section class="card">
-    <h2>My archive 📚</h2>
-    <div class="stats">
-      <div class="stat">
-        <strong id="count">0</strong>
-        <span>記録した数</span>
-      </div>
-      <div class="stat">
-        <strong id="month">0</strong>
-        <span>今月の記録</span>
-      </div>
+    <div class="card">
+      <h2>今日の記録 ✍️</h2>
+      <p class="subtitle">今日の出来事を残してみませんか？</p>
+      <button onclick="showPage('record')">＋ 記録する</button>
+    </div>
+
+    <div class="card">
+      <h2>最近の記録</h2>
+      <div id="recent"></div>
     </div>
   </section>
 
-  <section class="card">
-    <h2>最近の記録</h2>
-    <div id="entries">
-      <p class="subtitle">まだ記録がありません。最初の記録を残してみましょう。</p>
+  <!-- RECORD -->
+  <section class="page" id="record">
+    <h1>New record.</h1>
+    <p class="subtitle">思いついたことを、自由に残そう。</p>
+
+    <div class="card">
+      <h2>カテゴリー</h2>
+      <select id="category">
+        <option>日記</option>
+        <option>読書</option>
+        <option>旅行</option>
+        <option>お金</option>
+        <option>目標</option>
+        <option>アイデア</option>
+      </select>
+
+      <h2>今日の記録</h2>
+      <textarea id="content"
+        placeholder="今日あったこと、思いついたこと、何でも書いてみよう。"></textarea>
+
+      <button class="save" onclick="saveEntry()">記録を保存する</button>
+    </div>
+  </section>
+
+  <!-- ARCHIVE -->
+  <section class="page" id="archive">
+    <h1>My archive.</h1>
+    <p class="subtitle">これまでの記録を振り返ろう。</p>
+
+    <div class="card">
+      <input id="search" type="search"
+        placeholder="記録を検索する..." oninput="renderEntries()">
+      <select id="filter" onchange="renderEntries()">
+        <option value="すべて">すべてのカテゴリー</option>
+        <option>日記</option>
+        <option>読書</option>
+        <option>旅行</option>
+        <option>お金</option>
+        <option>目標</option>
+        <option>アイデア</option>
+      </select>
+      <div id="allEntries"></div>
+    </div>
+  </section>
+
+  <!-- MY PAGE -->
+  <section class="page" id="mypage">
+    <h1>My page.</h1>
+    <p class="subtitle">自分のための、小さなアーカイブ。</p>
+
+    <div class="card">
+      <h2>okemarukunについて</h2>
+      <p class="subtitle">
+        日記、読書、旅行、お金、目標、アイデア。
+        日々の記録をひとつの場所に集めるアプリです。
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>カテゴリー</h2>
+      <p>📔 日記</p>
+      <p>📚 読書</p>
+      <p>✈️ 旅行</p>
+      <p>💰 お金</p>
+      <p>🎯 目標</p>
+      <p>💡 アイデア</p>
+    </div>
+
+    <div class="card">
+      <h2>保存について</h2>
+      <p class="subtitle">
+        現在はこのブラウザ内に記録を保存する試作版です。
+        ほかの端末との同期やクラウド保存には対応していません。
+      </p>
     </div>
   </section>
 </main>
 
 <nav>
-  <span>⌂ ホーム</span>
-  <span>＋ 記録</span>
-  <span>▤ アーカイブ</span>
-  <span>◎ マイページ</span>
+  <button class="active" data-page="home" onclick="showPage('home')">
+    <span class="nav-icon">⌂</span>ホーム
+  </button>
+  <button data-page="record" onclick="showPage('record')">
+    <span class="nav-icon">＋</span>記録
+  </button>
+  <button data-page="archive" onclick="showPage('archive')">
+    <span class="nav-icon">▤</span>アーカイブ
+  </button>
+  <button data-page="mypage" onclick="showPage('mypage')">
+    <span class="nav-icon">◎</span>マイページ
+  </button>
 </nav>
 
 <script>
@@ -147,6 +253,21 @@ document.getElementById("today").textContent =
     year: "numeric", month: "long", day: "numeric"
   });
 
+function showPage(page) {
+  document.querySelectorAll(".page").forEach(el => {
+    el.classList.remove("active");
+  });
+
+  document.getElementById(page).classList.add("active");
+
+  document.querySelectorAll("nav button").forEach(el => {
+    el.classList.toggle("active", el.dataset.page === page);
+  });
+
+  window.scrollTo(0, 0);
+  renderEntries();
+}
+
 function saveEntry() {
   const content = document.getElementById("content").value.trim();
   const category = document.getElementById("category").value;
@@ -157,43 +278,78 @@ function saveEntry() {
   }
 
   entries.unshift({
-    content,
-    category,
+    content: content,
+    category: category,
     date: new Date().toISOString()
   });
 
   localStorage.setItem(key, JSON.stringify(entries));
   document.getElementById("content").value = "";
+
+  renderEntries();
+  showPage("archive");
+  alert("記録を保存しました！");
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function makeEntryHTML(entry, index) {
+  return `
+    <div class="entry">
+      <small>${new Date(entry.date).toLocaleString("ja-JP")}</small>
+      <p><span class="category">${escapeHTML(entry.category)}</span></p>
+      <p>${escapeHTML(entry.content)}</p>
+      <button onclick="deleteEntry(${index})">削除</button>
+    </div>
+  `;
+}
+
+function deleteEntry(index) {
+  if (!confirm("この記録を削除しますか？")) return;
+
+  entries.splice(index, 1);
+  localStorage.setItem(key, JSON.stringify(entries));
   renderEntries();
 }
 
 function renderEntries() {
-  const container = document.getElementById("entries");
-  document.getElementById("count").textContent = entries.length;
+  const recent = document.getElementById("recent");
+  const all = document.getElementById("allEntries");
+  const search = (document.getElementById("search")?.value || "").toLowerCase();
+  const filter = document.getElementById("filter")?.value || "すべて";
 
   const currentMonth = new Date().toISOString().slice(0, 7);
+
+  document.getElementById("count").textContent = entries.length;
   document.getElementById("month").textContent =
     entries.filter(e => e.date.slice(0, 7) === currentMonth).length;
 
-  if (entries.length === 0) {
-    container.innerHTML =
-      '<p class="subtitle">まだ記録がありません。最初の記録を残してみましょう。</p>';
-    return;
-  }
+  recent.innerHTML = entries.length
+    ? entries.slice(0, 3).map(makeEntryHTML).join("")
+    : '<p class="empty">まだ記録がありません。</p>';
 
-  container.innerHTML = entries.map(e => `
-    <div class="entry">
-      <small>${new Date(e.date).toLocaleString("ja-JP")} ・ ${e.category}</small>
-      <p>${escapeHTML(e.content)}</p>
-    </div>
-  `).join("");
-}
+  const filtered = entries
+    .map((entry, index) => ({entry, index}))
+    .filter(item => {
+      const e = item.entry;
+      const matchesSearch =
+        (e.content + e.category).toLowerCase().includes(search);
+      const matchesCategory =
+        filter === "すべて" || e.category === filter;
+      return matchesSearch && matchesCategory;
+    });
 
-function escapeHTML(value) {
-  return value.replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#39;"
-  })[char]);
+  all.innerHTML = filtered.length
+    ? filtered.map(item => makeEntryHTML(item.entry, item.index)).join("")
+    : '<p class="empty">該当する記録はありません。</p>';
 }
 
 renderEntries();
