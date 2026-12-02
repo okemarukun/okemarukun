@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>okemarukun</title>
+<title>肌荒れ原因さがし</title>
 <style>
 * { box-sizing: border-box; }
 body {
@@ -110,249 +110,292 @@ nav button {
 }
 nav button.active { color: #536d51; font-weight: 750; }
 nav .nav-icon { display: block; font-size: 21px; margin-bottom: 3px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip {
+  background: #edf0e8; color: #536650; padding: 9px 13px;
+  border-radius: 20px; font-size: 13px; font-weight: 500;
+}
+.chip.on { background: #647b63; color: white; }
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+.scale button { background: #edf0e8; color: #536650; padding: 11px 0; }
+.scale button.on { background: #647b63; color: white; }
+label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
+.result { padding: 14px 0; border-bottom: 1px solid #eeeeea; }
+.result:last-child { border-bottom: 0; }
+.result .top { display: flex; justify-content: space-between; align-items: baseline; }
+.bar { height: 8px; border-radius: 6px; background: #edf0e8; margin: 8px 0 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #c98a6b; }
+.bar i.low { background: #b9c4b3; }
+.note { font-size: 12px; color: #858b80; line-height: 1.6; }
+.good { color: #536d51; }
+.tag { display:inline-block; font-size:11px; padding:3px 8px; border-radius:10px; background:#f3e7df; color:#a0603f; margin-right:4px; }
+.row { display:flex; gap:10px; } .row > * { flex:1; }
+.secondary { background:#e9eee5; color:#536650; }
+.danger { background:#f3e1dc; color:#a0503f; }
+
 </style>
 </head>
-
 <body>
 <header>
-  <div class="logo">okemarukun.</div>
+  <div class="logo">肌荒れ原因さがし</div>
   <div class="date" id="today"></div>
 </header>
-
 <main>
-  <!-- HOME -->
   <section class="page active" id="home">
-    <h1>My little archive.</h1>
-    <p class="subtitle">日々の小さな記録を、大切に。</p>
-
+    <h1>Skin diary.</h1>
+    <p class="subtitle">毎日の記録から、肌荒れの原因候補を探します。</p>
     <div class="card">
-      <h2>My archive 📚</h2>
       <div class="stats">
-        <div class="stat">
-          <strong id="count">0</strong>
-          <span>記録した数</span>
-        </div>
-        <div class="stat">
-          <strong id="month">0</strong>
-          <span>今月の記録</span>
-        </div>
+        <div class="stat"><strong id="count">0</strong><span>記録した日数</span></div>
+        <div class="stat"><strong id="avg">-</strong><span>直近7日の平均（1良い〜5悪い）</span></div>
       </div>
+      <p class="note" id="progress" style="margin-top:14px"></p>
+      <button class="save" onclick="showPage('record')">＋ 今日の記録をつける</button>
     </div>
-
     <div class="card">
-      <h2>今日の記録 ✍️</h2>
-      <p class="subtitle">今日の出来事を残してみませんか？</p>
-      <button onclick="showPage('record')">＋ 記録する</button>
+      <h2>最近の肌の調子</h2>
+      <div id="trend"></div>
     </div>
-
     <div class="card">
-      <h2>最近の記録</h2>
-      <div id="recent"></div>
+      <h2>はじめに</h2>
+      <p class="note">肌荒れの原因は、食事・睡眠・ストレス・化粧品などが1〜3日遅れて影響することが多いです。
+      毎日、肌の状態と生活を記録すると、「どの要因のあとに肌が悪くなりやすいか」を分析できます。
+      目安は2週間以上の記録です。</p>
+      <button class="secondary" onclick="loadSample()">サンプルデータで試す</button>
     </div>
   </section>
 
-  <!-- RECORD -->
   <section class="page" id="record">
-    <h1>New record.</h1>
-    <p class="subtitle">思いついたことを、自由に残そう。</p>
-
+    <h1>Record.</h1>
+    <p class="subtitle">その日の肌と生活を記録。同じ日は上書きされます。</p>
     <div class="card">
-      <h2>カテゴリー</h2>
-      <select id="category">
-        <option>日記</option>
-        <option>読書</option>
-        <option>旅行</option>
-        <option>お金</option>
-        <option>目標</option>
-        <option>アイデア</option>
-      </select>
-
-      <h2>今日の記録</h2>
-      <textarea id="content"
-        placeholder="今日あったこと、思いついたこと、何でも書いてみよう。"></textarea>
-
-      <button class="save" onclick="saveEntry()">記録を保存する</button>
+      <label class="l">日付</label>
+      <input type="date" id="f-date" onchange="loadForm()">
+      <label class="l">今日の肌の状態（1 良い 〜 5 悪い）</label>
+      <div class="scale" id="f-skin"></div>
+      <label class="l">症状</label>
+      <div class="chips" id="f-symptoms"></div>
+      <label class="l">睡眠時間（時間）</label>
+      <input type="number" id="f-sleep" min="0" max="16" step="0.5" placeholder="例: 6.5">
+      <label class="l">ストレス（1 低い 〜 5 高い）</label>
+      <div class="scale" id="f-stress"></div>
+      <label class="l">食事・習慣</label>
+      <div class="chips" id="f-factors"></div>
+      <label class="l">メモ（使った化粧品など）</label>
+      <textarea id="f-memo" style="min-height:70px" placeholder="例: 新しい日焼け止めを使った"></textarea>
+      <button class="save" onclick="saveDay()">保存する</button>
     </div>
   </section>
 
-  <!-- ARCHIVE -->
-  <section class="page" id="archive">
-    <h1>My archive.</h1>
-    <p class="subtitle">これまでの記録を振り返ろう。</p>
-
+  <section class="page" id="analysis">
+    <h1>Analysis.</h1>
+    <p class="subtitle">どの要因のあとに肌が悪化しやすいか。</p>
     <div class="card">
-      <input id="search" type="search"
-        placeholder="記録を検索する..." oninput="renderEntries()">
-      <select id="filter" onchange="renderEntries()">
-        <option value="すべて">すべてのカテゴリー</option>
-        <option>日記</option>
-        <option>読書</option>
-        <option>旅行</option>
-        <option>お金</option>
-        <option>目標</option>
-        <option>アイデア</option>
-      </select>
-      <div id="allEntries"></div>
+      <h2>原因候補ランキング</h2>
+      <div id="results"></div>
+    </div>
+    <div class="card">
+      <p class="note">※ 相関であり、原因の断定ではありません。記録が少ないほど偶然の影響が大きくなります。
+      症状が続く・ひどい場合は皮膚科を受診してください。</p>
     </div>
   </section>
 
-  <!-- MY PAGE -->
-  <section class="page" id="mypage">
-    <h1>My page.</h1>
-    <p class="subtitle">自分のための、小さなアーカイブ。</p>
-
-    <div class="card">
-      <h2>okemarukunについて</h2>
-      <p class="subtitle">
-        日記、読書、旅行、お金、目標、アイデア。
-        日々の記録をひとつの場所に集めるアプリです。
-      </p>
-    </div>
-
-    <div class="card">
-      <h2>カテゴリー</h2>
-      <p>📔 日記</p>
-      <p>📚 読書</p>
-      <p>✈️ 旅行</p>
-      <p>💰 お金</p>
-      <p>🎯 目標</p>
-      <p>💡 アイデア</p>
-    </div>
-
-    <div class="card">
-      <h2>保存について</h2>
-      <p class="subtitle">
-        現在はこのブラウザ内に記録を保存する試作版です。
-        ほかの端末との同期やクラウド保存には対応していません。
-      </p>
+  <section class="page" id="history">
+    <h1>History.</h1>
+    <p class="subtitle">これまでの記録。</p>
+    <div class="card"><div id="list"></div></div>
+    <div class="card row">
+      <button class="secondary" onclick="exportData()">書き出し(JSON)</button>
+      <button class="danger" onclick="clearAll()">全削除</button>
     </div>
   </section>
 </main>
 
 <nav>
-  <button class="active" data-page="home" onclick="showPage('home')">
-    <span class="nav-icon">⌂</span>ホーム
-  </button>
-  <button data-page="record" onclick="showPage('record')">
-    <span class="nav-icon">＋</span>記録
-  </button>
-  <button data-page="archive" onclick="showPage('archive')">
-    <span class="nav-icon">▤</span>アーカイブ
-  </button>
-  <button data-page="mypage" onclick="showPage('mypage')">
-    <span class="nav-icon">◎</span>マイページ
-  </button>
+  <button class="active" data-page="home" onclick="showPage('home')"><span class="nav-icon">⌂</span>ホーム</button>
+  <button data-page="record" onclick="showPage('record')"><span class="nav-icon">＋</span>記録</button>
+  <button data-page="analysis" onclick="showPage('analysis')"><span class="nav-icon">◎</span>原因分析</button>
+  <button data-page="history" onclick="showPage('history')"><span class="nav-icon">▤</span>履歴</button>
 </nav>
 
 <script>
-const key = "okemarukun_entries";
-let entries = JSON.parse(localStorage.getItem(key) || "[]");
+const KEY = "okemarukun_skin_v1";
+let days = JSON.parse(localStorage.getItem(KEY) || "{}"); // { "YYYY-MM-DD": {...} }
 
-document.getElementById("today").textContent =
-  new Date().toLocaleDateString("ja-JP", {
-    year: "numeric", month: "long", day: "numeric"
-  });
+const SYMPTOMS = ["ニキビ","赤み","乾燥","かゆみ","テカリ","ざらつき"];
+// 二値の要因（食事・習慣）
+const FACTORS = [
+  ["sweets","甘いもの"],["oily","脂っこい食事"],["dairy","乳製品"],["spicy","辛いもの"],
+  ["alcohol","お酒"],["lowveg","野菜不足"],["makeup","メイク"],["newcos","新しい化粧品"],
+  ["touch","顔を触った"],["mask","マスク長時間"],["uv","日焼け・紫外線"],
+  ["period","生理前・中"],["exercise","運動"],["skincare","スキンケア丁寧"]
+];
+// 分析対象（派生要因を含む）。good:true は「改善方向」の候補
+const ANALYZE = [
+  ...FACTORS.map(([k,l]) => ({k, label:l, test:d => !!d[k]})),
+  {k:"shortsleep", label:"睡眠不足（6時間未満）", test:d => d.sleep!=null && d.sleep<6, need:"sleep"},
+  {k:"highstress", label:"高ストレス（4以上）", test:d => d.stress>=4, need:"stress"}
+];
 
-function showPage(page) {
-  document.querySelectorAll(".page").forEach(el => {
-    el.classList.remove("active");
-  });
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ymd = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+const addDays = (s,n) => { const d = new Date(s+"T00:00:00"); d.setDate(d.getDate()+n); return ymd(d); };
+const save = () => localStorage.setItem(KEY, JSON.stringify(days));
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
 
-  document.getElementById(page).classList.add("active");
+$("today").textContent = new Date().toLocaleDateString("ja-JP",{month:"long",day:"numeric"});
 
-  document.querySelectorAll("nav button").forEach(el => {
-    el.classList.toggle("active", el.dataset.page === page);
-  });
+let form = {skin:null, stress:null, symptoms:new Set(), factors:new Set()};
 
-  window.scrollTo(0, 0);
-  renderEntries();
+function showPage(p){
+  document.querySelectorAll(".page").forEach(e=>e.classList.remove("active"));
+  $(p).classList.add("active");
+  document.querySelectorAll("nav button").forEach(e=>e.classList.toggle("active", e.dataset.page===p));
+  window.scrollTo(0,0);
+  if(p==="record" && !$("f-date").value) $("f-date").value = ymd(new Date());
+  if(p==="record") loadForm();
+  render();
 }
 
-function saveEntry() {
-  const content = document.getElementById("content").value.trim();
-  const category = document.getElementById("category").value;
+function buildScale(id, key){
+  $(id).innerHTML = [1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${form[key]===n?"on":""}">${n}</button>`).join("");
+  $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{form[key]=+b.dataset.n; buildScale(id,key);});
+}
+function buildChips(id, items, set){
+  $(id).innerHTML = "";
+  items.forEach(([k,l])=>{
+    const c = document.createElement("button");
+    c.type="button"; c.className="chip"+(set.has(k)?" on":""); c.textContent=l;
+    c.onclick=()=>{ set.has(k)?set.delete(k):set.add(k); c.classList.toggle("on"); };
+    $(id).appendChild(c);
+  });
+}
+function loadForm(){
+  const d = days[$("f-date").value] || {};
+  form.skin = d.skin ?? null; form.stress = d.stress ?? null;
+  form.symptoms = new Set(d.symptoms||[]);
+  form.factors = new Set(FACTORS.map(f=>f[0]).filter(k=>d[k]));
+  $("f-sleep").value = d.sleep ?? ""; $("f-memo").value = d.memo || "";
+  buildScale("f-skin","skin"); buildScale("f-stress","stress");
+  buildChips("f-symptoms", SYMPTOMS.map(s=>[s,s]), form.symptoms);
+  buildChips("f-factors", FACTORS, form.factors);
+}
+function saveDay(){
+  const date = $("f-date").value;
+  if(!date) return alert("日付を選んでください");
+  if(form.skin==null) return alert("肌の状態を選んでください");
+  const d = {skin:form.skin, symptoms:[...form.symptoms], memo:$("f-memo").value.trim()};
+  if(form.stress!=null) d.stress = form.stress;
+  if($("f-sleep").value!=="") d.sleep = +$("f-sleep").value;
+  form.factors.forEach(k=>d[k]=true);
+  days[date] = d; save();
+  alert("保存しました");
+  showPage("home");
+}
 
-  if (!content) {
-    alert("記録を入力してください！");
+// ---- 分析 ----
+// 要因がある日 d の n日後（n=0,1,2）の肌スコアを、要因あり/なしで比較し、最も差が大きい遅延を採用
+function analyze(){
+  const dates = Object.keys(days).sort();
+  const out = [];
+  for(const f of ANALYZE){
+    let best = null;
+    for(const lag of [0,1,2]){
+      const withF=[], without=[];
+      for(const date of dates){
+        const d = days[date];
+        if(f.need && d[f.need]==null) continue;
+        const next = days[addDays(date, lag)];
+        if(!next) continue;
+        (f.test(d)?withF:without).push(next.skin);
+      }
+      if(withF.length<3 || without.length<3) continue;
+      const diff = mean(withF)-mean(without);
+      if(!best || Math.abs(diff)>Math.abs(best.diff)) best = {lag, diff, nw:withF.length, nwo:without.length, mw:mean(withF), mwo:mean(without)};
+    }
+    if(best) out.push({...f, ...best});
+  }
+  return out.sort((a,b)=>b.diff-a.diff);
+}
+const lagText = n => n===0?"当日":`${n}日後`;
+function confidence(r){
+  const n = Math.min(r.nw, r.nwo);
+  if(n>=7 && Math.abs(r.diff)>=0.8) return ["高め","good"];
+  if(n>=4 && Math.abs(r.diff)>=0.5) return ["中","" ];
+  return ["参考程度",""];
+}
+function renderResults(){
+  const n = Object.keys(days).length;
+  const res = analyze();
+  if(!res.length){
+    $("results").innerHTML = `<p class="empty">分析にはもう少し記録が必要です（現在${n}日分）。各要因が「ある日」「ない日」それぞれ3日以上あると表示されます。目安は2週間以上の連続記録です。</p>`;
     return;
   }
+  const bad = res.filter(r=>r.diff>=0.3), better = res.filter(r=>r.diff<=-0.3).reverse();
+  const row = (r, positive) => {
+    const [c, cls] = confidence(r);
+    const w = Math.min(100, Math.abs(r.diff)/2*100);
+    return `<div class="result"><div class="top"><strong>${esc(r.label)}</strong>
+      <span class="${cls}">信頼度: ${c}</span></div>
+      <div class="bar"><i class="${positive?"":"low"}" style="width:${w}%"></i></div>
+      <div class="note">${lagText(r.lag)}の肌スコア ${r.mw.toFixed(1)}（あり・${r.nw}日）vs ${r.mwo.toFixed(1)}（なし・${r.nwo}日）／差 ${r.diff>0?"+":""}${r.diff.toFixed(1)}</div></div>`;
+  };
+  $("results").innerHTML =
+    (bad.length ? `<p class="note"><span class="tag">悪化と関連</span>肌が悪くなりやすかった要因</p>${bad.map(r=>row(r,true)).join("")}` : `<p class="empty">はっきり悪化と関連した要因は今のところありません。</p>`) +
+    (better.length ? `<p class="note" style="margin-top:18px"><span class="tag" style="background:#e3ecdf;color:#536d51">改善と関連</span>肌が良かった要因</p>${better.map(r=>row(r,false)).join("")}` : "");
+}
 
-  entries.unshift({
-    content: content,
-    category: category,
-    date: new Date().toISOString()
+function render(){
+  const keys = Object.keys(days).sort().reverse();
+  $("count").textContent = keys.length;
+  const last7 = keys.slice(0,7).map(k=>days[k].skin);
+  $("avg").textContent = last7.length ? mean(last7).toFixed(1) : "-";
+  $("progress").textContent = keys.length>=14 ? "十分な記録があります。「原因分析」で結果を確認しましょう。" : `分析の目安まであと${14-keys.length}日分。`;
+  $("trend").innerHTML = keys.length ? keys.slice(0,14).reverse().map(k=>{
+    const s=days[k].skin; return `<div style="display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0"><span style="width:44px;color:#858b80">${k.slice(5)}</span><div class="bar" style="flex:1;margin:0"><i class="${s<=2?"low":""}" style="width:${s*20}%"></i></div><span>${s}</span></div>`;
+  }).join("") : '<p class="empty">まだ記録がありません。</p>';
+  $("list").innerHTML = keys.length ? keys.map(k=>{
+    const d = days[k];
+    const fs = FACTORS.filter(([f])=>d[f]).map(([,l])=>l);
+    if(d.sleep!=null) fs.unshift(`睡眠${d.sleep}h`);
+    if(d.stress!=null) fs.unshift(`ストレス${d.stress}`);
+    return `<div class="entry"><small>${k}</small><p><span class="category">肌 ${d.skin}/5</span> ${(d.symptoms||[]).map(esc).join("・")}</p>
+      <p class="note">${fs.map(esc).join("・")}${d.memo?"<br>"+esc(d.memo):""}</p>
+      <button onclick="editDay('${k}')">編集</button> <button onclick="delDay('${k}')">削除</button></div>`;
+  }).join("") : '<p class="empty">まだ記録がありません。</p>';
+  renderResults();
+}
+function editDay(k){ showPage("record"); $("f-date").value=k; loadForm(); }
+function delDay(k){ if(confirm(k+" の記録を削除しますか？")){ delete days[k]; save(); render(); } }
+function clearAll(){ if(confirm("すべての記録を削除します。よろしいですか？")){ days={}; save(); render(); } }
+function exportData(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(days,null,2)],{type:"application/json"}));
+  a.download="skin-diary.json"; a.click();
+}
+// デモ用: 「睡眠不足・甘いもの→翌日〜翌々日に悪化」という傾向を持つ30日分
+function loadSample(){
+  if(Object.keys(days).length && !confirm("既存の記録にサンプルを上書き追加します。よろしいですか？")) return;
+  let seed = 7; const rnd = () => (seed = (seed*16807)%2147483647)/2147483647;
+  const today = ymd(new Date()), arr = [];
+  for(let i=29;i>=0;i--){
+    const d = {}; const date = addDays(today,-i);
+    d.sleep = Math.round((4.5+rnd()*4)*2)/2; d.stress = 1+Math.floor(rnd()*5);
+    if(rnd()<.4) d.sweets=true; if(rnd()<.3) d.oily=true; if(rnd()<.25) d.alcohol=true;
+    if(rnd()<.3) d.makeup=true; if(rnd()<.2) d.touch=true;
+    arr.push([date,d]);
+  }
+  arr.forEach(([date,d],i)=>{
+    const p = arr[i-1]?.[1] || {}; let s = 2 + (rnd()-.5);
+    if(p.sleep<6) s+=1.3; if(p.sweets) s+=.8; if(p.stress>=4) s+=.3;
+    d.skin = Math.max(1,Math.min(5,Math.round(s))); d.symptoms = d.skin>=4?["ニキビ"]:[]; d.memo="";
+    days[date]=d;
   });
-
-  localStorage.setItem(key, JSON.stringify(entries));
-  document.getElementById("content").value = "";
-
-  renderEntries();
-  showPage("archive");
-  alert("記録を保存しました！");
+  save(); render(); showPage("analysis");
 }
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
-
-function makeEntryHTML(entry, index) {
-  return `
-    <div class="entry">
-      <small>${new Date(entry.date).toLocaleString("ja-JP")}</small>
-      <p><span class="category">${escapeHTML(entry.category)}</span></p>
-      <p>${escapeHTML(entry.content)}</p>
-      <button onclick="deleteEntry(${index})">削除</button>
-    </div>
-  `;
-}
-
-function deleteEntry(index) {
-  if (!confirm("この記録を削除しますか？")) return;
-
-  entries.splice(index, 1);
-  localStorage.setItem(key, JSON.stringify(entries));
-  renderEntries();
-}
-
-function renderEntries() {
-  const recent = document.getElementById("recent");
-  const all = document.getElementById("allEntries");
-  const search = (document.getElementById("search")?.value || "").toLowerCase();
-  const filter = document.getElementById("filter")?.value || "すべて";
-
-  const currentMonth = new Date().toISOString().slice(0, 7);
-
-  document.getElementById("count").textContent = entries.length;
-  document.getElementById("month").textContent =
-    entries.filter(e => e.date.slice(0, 7) === currentMonth).length;
-
-  recent.innerHTML = entries.length
-    ? entries.slice(0, 3).map(makeEntryHTML).join("")
-    : '<p class="empty">まだ記録がありません。</p>';
-
-  const filtered = entries
-    .map((entry, index) => ({entry, index}))
-    .filter(item => {
-      const e = item.entry;
-      const matchesSearch =
-        (e.content + e.category).toLowerCase().includes(search);
-      const matchesCategory =
-        filter === "すべて" || e.category === filter;
-      return matchesSearch && matchesCategory;
-    });
-
-  all.innerHTML = filtered.length
-    ? filtered.map(item => makeEntryHTML(item.entry, item.index)).join("")
-    : '<p class="empty">該当する記録はありません。</p>';
-}
-
-renderEntries();
+render();
 </script>
 </body>
 </html>
