@@ -151,6 +151,11 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
 .mgr button { padding: 6px 10px; font-size: 12px; background: #e9eee5; color: #536650; flex: none; }
 dialog { border: 0; border-radius: 18px; padding: 22px; width: min(92vw, 380px); color: #343b34; }
 dialog::backdrop { background: #0006; }
+.res { padding: 10px 0; border-bottom: 1px solid #eeeeea; cursor: pointer; font-size: 14px; }
+.res:last-child { border-bottom: 0; }
+.res small { color: #858b80; display: block; }
+#dlg-results { max-height: 200px; overflow-y: auto; margin-bottom: 10px; }
+#scan video { width: 100%; border-radius: 12px; display: block; margin-bottom: 10px; }
 .hint { font-size: 12px; color: #92978d; margin: 0 0 8px; }
 </style>
 </head>
@@ -288,12 +293,29 @@ dialog::backdrop { background: #0006; }
 
 <dialog id="dlg">
   <h2 id="dlg-title"></h2>
+  <div id="dlg-search">
+    <label class="l">商品を検索（名前 or バーコード番号）</label>
+    <div class="row" style="gap:8px;margin-bottom:8px">
+      <input id="dlg-q" style="margin:0" placeholder="例: 化粧水 / 4901234567890" onkeydown="if(event.key==='Enter')searchProduct()">
+      <button type="button" id="dlg-scan" class="secondary" style="flex:none;display:none" onclick="scanBarcode()">📷</button>
+      <button type="button" style="flex:none" onclick="searchProduct()">検索</button>
+    </div>
+    <p class="hint" id="dlg-msg"></p>
+    <div id="dlg-results"></div>
+  </div>
+  <label class="l">登録名</label>
   <input id="dlg-name" placeholder="名前" onkeydown="if(event.key==='Enter')submitAdd()">
   <div id="dlg-extra"></div>
   <div class="row" style="margin-top:6px">
     <button class="secondary" type="button" onclick="$('dlg').close()">キャンセル</button>
     <button type="button" onclick="submitAdd()">登録する</button>
   </div>
+</dialog>
+
+<dialog id="scan" onclose="stopScan()">
+  <h2>バーコードを読み取り</h2>
+  <video id="scan-video" playsinline muted></video>
+  <button type="button" class="secondary" onclick="stopScan()">閉じる</button>
 </dialog>
 
 <div id="lightbox" onclick="this.classList.remove('on')"><img id="lb-img" alt=""><p id="lb-cap"></p></div>
@@ -539,22 +561,29 @@ async function saveDay(){
 // ---- 項目の登録 ----
 let dlgCtx = null;
 function openAdd(kind, slot){
-  dlgCtx = {kind, slot, tags:new Set()};
+  dlgCtx = {kind, slot, tags:new Set(), picked:null, results:[]};
+  const searchable = kind==="cos" || kind==="food" || kind==="supp";
   $("dlg-title").textContent = KIND_LABEL[kind] + "を登録";
   $("dlg-name").value = "";
   $("dlg-name").placeholder = {cos:"例: ○○ビタミンC美容液", food:"例: ラーメン、ヨーグルト", supp:"例: ビタミンB群", symptom:"例: 口まわりの吹き出物", habit:"例: 枕カバーを替えた"}[kind];
+  $("dlg-search").style.display = searchable ? "" : "none";
+  $("dlg-q").value = ""; $("dlg-results").innerHTML = "";
+  $("dlg-scan").style.display = ("BarcodeDetector" in window) ? "" : "none";
+  $("dlg-msg").textContent = kind==="cos" ? "Open Beauty Facts から検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は同サービスに送信されます。" : "Open Food Facts から検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は同サービスに送信されます。";
   const ex = $("dlg-extra"); ex.innerHTML = "";
   if(kind==="cos"){
     const l = el("label","l"); l.textContent = "種類"; ex.appendChild(l);
     const s = el("select"); s.id = "dlg-cat";
     COS_CATS.forEach(c => { const o = el("option"); o.textContent = c; s.appendChild(o); });
     ex.appendChild(s);
+    const l2 = el("label","l"); l2.textContent = "成分（任意・カンマ区切り。分析に使います）"; ex.appendChild(l2);
+    const t = el("textarea"); t.id = "dlg-ing"; t.style.minHeight = "70px"; t.placeholder = "例: グリセリン, ヒアルロン酸Na, ナイアシンアミド"; ex.appendChild(t);
   }
   if(kind==="food"){
     const l = el("label","l"); l.textContent = "特徴（当てはまるもの。分析に使います）"; ex.appendChild(l);
     const row = el("div","chips"); chipRow(row, ITEM_TAGS, k=>dlgCtx.tags.has(k), k=>toggle(dlgCtx.tags,k)); ex.appendChild(row);
   }
-  $("dlg").showModal(); $("dlg-name").focus();
+  $("dlg").showModal(); (searchable ? $("dlg-q") : $("dlg-name")).focus();
 }
 function submitAdd(){
   const name = $("dlg-name").value.trim(), {kind, slot} = dlgCtx;
@@ -562,8 +591,9 @@ function submitAdd(){
   const dup = items[kind].find(i => i.name===name && !i.archived);
   const it = dup || {id:newId(), name};
   if(!dup){
-    if(kind==="cos") it.cat = $("dlg-cat").value;
+    if(kind==="cos"){ it.cat = $("dlg-cat").value; const ing = $("dlg-ing").value.trim(); if(ing) it.ingredients = ing; }
     if(kind==="food") it.tags = [...dlgCtx.tags];
+    if(dlgCtx.picked?.barcode) it.barcode = dlgCtx.picked.barcode;
     items[kind].push(it); saveItems();
   }
   if(kind==="cos") form.cos[slot].add(it.id);
@@ -572,6 +602,81 @@ function submitAdd(){
   if(kind==="symptom") form.symptoms.add(it.id);
   if(kind==="habit") form.habits.add(it.id);
   $("dlg").close(); renderPickers();
+}
+
+// ---- 商品検索（Open Beauty Facts / Open Food Facts）とバーコード ----
+const FIELDS = "code,product_name,product_name_ja,brands,ingredients_text,ingredients_text_ja";
+const apiBase = kind => kind==="cos" ? "https://world.openbeautyfacts.org" : "https://world.openfoodfacts.org";
+async function fetchJSON(url){
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
+  try { const r = await fetch(url, {signal:c.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+function productInfo(p){
+  const pn = (p.product_name_ja || p.product_name || "").trim();
+  if(!pn) return null;
+  const brand = (p.brands || "").split(",")[0].trim();
+  return {name: brand && !pn.includes(brand) ? `${brand} ${pn}` : pn, brand,
+    ingredients: (p.ingredients_text_ja || p.ingredients_text || "").trim(), barcode: p.code || ""};
+}
+async function searchProduct(){
+  const q = $("dlg-q").value.trim(), {kind} = dlgCtx, box = $("dlg-results");
+  if(!q) return;
+  box.innerHTML = ""; $("dlg-msg").textContent = "検索中…";
+  try {
+    const base = apiBase(kind);
+    let prods;
+    if(/^\d{8,14}$/.test(q)){
+      const j = await fetchJSON(`${base}/api/v2/product/${q}.json?fields=${FIELDS}`);
+      prods = j.status===1 && j.product ? [j.product] : [];
+    } else {
+      const j = await fetchJSON(`${base}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10&fields=${FIELDS}`);
+      prods = j.products || [];
+    }
+    dlgCtx.results = prods.map(productInfo).filter(Boolean);
+    $("dlg-msg").textContent = dlgCtx.results.length ? "候補をタップすると登録名に入ります。" : "見つかりませんでした。下の「登録名」に手入力して登録できます。";
+    dlgCtx.results.forEach((r, i) => {
+      const d = el("div","res"); d.onclick = () => pickResult(i);
+      const b = el("b"); b.textContent = r.name; d.appendChild(b);
+      const sm = el("small"); sm.textContent = (r.barcode ? r.barcode : "") + (r.ingredients ? "　成分あり" : ""); d.appendChild(sm);
+      box.appendChild(d);
+    });
+  } catch(e){
+    $("dlg-msg").textContent = "検索できませんでした。通信を確認するか、下の「登録名」に手入力してください。";
+  }
+}
+function pickResult(i){
+  const r = dlgCtx.results[i]; if(!r) return;
+  dlgCtx.picked = {barcode: r.barcode};
+  $("dlg-name").value = r.name;
+  if(dlgCtx.kind==="cos" && r.ingredients) $("dlg-ing").value = r.ingredients;
+  $("dlg-msg").textContent = "「" + r.name + "」を選びました。内容を確認して「登録する」を押してください。";
+}
+let scanStream = null, scanTimer = null;
+async function scanBarcode(){
+  try {
+    const det = new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const v = $("scan-video"); v.srcObject = scanStream; await v.play(); $("scan").showModal();
+    scanTimer = setInterval(async () => {
+      const r = await det.detect(v).catch(() => []);
+      if(r.length){ const code = r[0].rawValue; stopScan(); $("dlg-q").value = code; searchProduct(); }
+    }, 400);
+  } catch(e){
+    stopScan(); $("dlg-msg").textContent = "カメラを使えませんでした。バーコードの数字を入力して検索してください。";
+  }
+}
+function stopScan(){
+  clearInterval(scanTimer); scanTimer = null;
+  if(scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  if($("scan").open) $("scan").close();
+}
+function editIngredients(id){
+  const it = items.cos.find(i => i.id===id); if(!it) return;
+  const v = prompt("成分（カンマ区切り。空にすると削除）", it.ingredients || "");
+  if(v===null) return;
+  if(v.trim()) it.ingredients = v.trim(); else delete it.ingredients;
+  saveItems(); render();
 }
 function archiveItem(kind, id){
   if(!confirm("選択肢から外します（過去の記録と分析には残ります）。よろしいですか？")) return;
@@ -585,7 +690,8 @@ function renderManager(){
     html += `<div class="sub">${KIND_LABEL[kind]}</div>`;
     html += list.length ? list.map(i => {
       const meta = kind==="cos" ? i.cat : kind==="food" ? (i.tags||[]).map(t=>ALL_TAGS.find(a=>a[0]===t)?.[1]).filter(Boolean).join("・") : "";
-      return `<div class="mgr"><span>${esc(i.name)}${meta?` <small style="color:#858b80">${esc(meta)}</small>`:""}</span><button onclick="archiveItem('${kind}','${i.id}')">外す</button></div>`;
+      const ing = kind==="cos" ? `<button onclick="editIngredients('${i.id}')">${i.ingredients?"成分あり":"成分"}</button>` : "";
+      return `<div class="mgr"><span>${esc(i.name)}${meta?` <small style="color:#858b80">${esc(meta)}</small>`:""}</span><span style="display:flex;gap:6px">${ing}<button onclick="archiveItem('${kind}','${i.id}')">外す</button></span></div>`;
     }).join("") : '<p class="empty">まだありません。記録画面の「＋追加」から登録できます。</p>';
   }
   m.innerHTML = html;
@@ -599,6 +705,8 @@ function tagsOf(d){
   mealIds(d).forEach(id => (items.food.find(x=>x.id===id)?.tags||[]).forEach(t => s.add(t)));
   return s;
 }
+const normIng = t => t.toLowerCase().replace(/[\s\u3000]+/g," ").replace(/\(.*?\)|（.*?）/g,"").replace(/[.:*]+$/,"").trim();
+const ingList = it => [...new Set((it.ingredients||"").split(/[,、，;；\n]/).map(normIng).filter(x => x && x.length<=40))];
 function buildFactors(){
   const F = [];
   F.push({group:"睡眠", label:"睡眠不足（6時間未満）", ok:d=>d.sleep!=null, test:d=>d.sleep<6});
@@ -610,6 +718,11 @@ function buildFactors(){
   ALL_TAGS.forEach(([k,l]) => F.push({group:"ごはん", label:l+"（傾向）", ok:()=>true, test:d=>tagsOf(d).has(k)}));
   items.food.forEach(i => F.push({group:"ごはん", label:i.name, ok:d=>mealIds(d).size>0, test:d=>mealIds(d).has(i.id)}));
   items.cos.forEach(i => F.push({group:"化粧品", label:i.name, ok:d=>flat(d.cos).length>0, test:d=>flat(d.cos).includes(i.id)}));
+  // 成分: 2つ以上の化粧品に共通する成分ごとに、「それを含む化粧品を使った日」で比較
+  const ingMap = {};
+  items.cos.forEach(i => ingList(i).forEach(g => (ingMap[g] = ingMap[g] || new Set()).add(i.id)));
+  Object.entries(ingMap).filter(([,ids]) => ids.size >= 2).forEach(([g,ids]) =>
+    F.push({group:"成分", label:g, ok:d=>flat(d.cos).length>0, test:d=>flat(d.cos).some(id=>ids.has(id))}));
   items.supp.forEach(i => F.push({group:"サプリ", label:i.name, ok:()=>true, test:d=>flat(d.supps).includes(i.id)}));
   return F;
 }
