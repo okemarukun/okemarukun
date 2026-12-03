@@ -142,6 +142,16 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
 #lightbox.on { display:flex; }
 #lightbox img { max-width:94%; max-height:80%; border-radius:12px; }
 
+.slot { margin-bottom: 14px; }
+.slot b { display: block; font-size: 13px; color: #536650; margin-bottom: 6px; }
+.chip.add { background: white; border: 1px dashed #b9c4b3; color: #788072; }
+.sub { font-size: 12px; color: #858b80; margin: 10px 0 6px; }
+.grp { font-size: 11px; color: #788072; background: #edf0e8; padding: 2px 8px; border-radius: 10px; margin-left: 6px; font-weight: 400; }
+.mgr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eeeeea; font-size: 14px; }
+.mgr button { padding: 6px 10px; font-size: 12px; background: #e9eee5; color: #536650; flex: none; }
+dialog { border: 0; border-radius: 18px; padding: 22px; width: min(92vw, 380px); color: #343b34; }
+dialog::backdrop { background: #0006; }
+.hint { font-size: 12px; color: #92978d; margin: 0 0 8px; }
 </style>
 </head>
 <body>
@@ -171,8 +181,8 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
     </div>
     <div class="card">
       <h2>はじめに</h2>
-      <p class="note">肌荒れの原因は、食事・睡眠・ストレス・化粧品などが1〜3日遅れて影響することが多いです。
-      毎日、肌の状態と生活を記録すると、「どの要因のあとに肌が悪くなりやすいか」を分析できます。
+      <p class="note">肌荒れの原因は、食事・睡眠・生理・サプリ・化粧品などが1〜3日遅れて影響することが多いです。
+      「記録」でごはん・サプリ・化粧品を細かく登録して選ぶと、商品や食べ物ごとに分析できます。
       目安は2週間以上の記録です。</p>
       <button class="secondary" onclick="loadSample()">サンプルデータで試す</button>
     </div>
@@ -181,21 +191,15 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
   <section class="page" id="record">
     <h1>Record.</h1>
     <p class="subtitle">その日の肌と生活を記録。同じ日は上書きされます。</p>
+
     <div class="card">
+      <h2>🙂 肌の状態</h2>
       <label class="l">日付</label>
       <input type="date" id="f-date" onchange="loadForm()">
       <label class="l">今日の肌の状態（1 良い 〜 5 悪い）</label>
       <div class="scale" id="f-skin"></div>
       <label class="l">症状</label>
       <div class="chips" id="f-symptoms"></div>
-      <label class="l">睡眠時間（時間）</label>
-      <input type="number" id="f-sleep" min="0" max="16" step="0.5" placeholder="例: 6.5">
-      <label class="l">ストレス（1 低い 〜 5 高い）</label>
-      <div class="scale" id="f-stress"></div>
-      <label class="l">食事・習慣</label>
-      <div class="chips" id="f-factors"></div>
-      <label class="l">メモ（使った化粧品など）</label>
-      <textarea id="f-memo" style="min-height:70px" placeholder="例: 新しい日焼け止めを使った"></textarea>
       <label class="l">写真（肌の写真は端末内にだけ保存されます）</label>
       <div class="photo-box">
         <img id="f-preview" alt="" style="display:none">
@@ -205,7 +209,53 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
           <button type="button" class="secondary" id="f-photo-del" style="display:none" onclick="removePhoto()">写真を外す</button>
         </div>
       </div>
-      <button class="save" style="margin-top:14px" onclick="saveDay()">保存する</button>
+      <label class="l" style="margin-top:14px">メモ</label>
+      <textarea id="f-memo" style="min-height:70px" placeholder="例: 久しぶりに外で長時間過ごした"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>😴 睡眠</h2>
+      <div class="row">
+        <div><label class="l">就寝</label><input type="time" id="f-bed" oninput="calcSleep()"></div>
+        <div><label class="l">起床</label><input type="time" id="f-wake" oninput="calcSleep()"></div>
+      </div>
+      <label class="l">睡眠時間（時間・就寝/起床から自動計算）</label>
+      <input type="number" id="f-sleep" min="0" max="16" step="0.1" placeholder="例: 6.5">
+      <label class="l">睡眠の質（1 悪い 〜 5 良い）</label>
+      <div class="scale" id="f-quality"></div>
+    </div>
+
+    <div class="card">
+      <h2>🩸 生理</h2>
+      <div class="chips" id="f-period"></div>
+    </div>
+
+    <div class="card">
+      <h2>🍚 ごはん</h2>
+      <p class="hint">食べたものを選びます。「＋追加」で好きなメニューを登録できます。</p>
+      <div id="f-meals"></div>
+      <label class="l">ざっくりタグ（メニューを登録しない日用）</label>
+      <div class="chips" id="f-foodtags"></div>
+    </div>
+
+    <div class="card">
+      <h2>💊 サプリ</h2>
+      <div class="chips" id="f-supps"></div>
+    </div>
+
+    <div class="card">
+      <h2>🧴 化粧品</h2>
+      <p class="hint">その日使ったものを選びます。種類ごとに登録できます。</p>
+      <div id="f-cos"></div>
+    </div>
+
+    <div class="card">
+      <h2>🌿 そのほか</h2>
+      <label class="l">ストレス（1 低い 〜 5 高い）</label>
+      <div class="scale" id="f-stress"></div>
+      <label class="l">習慣・環境</label>
+      <div class="chips" id="f-habits"></div>
+      <button class="save" onclick="saveDay()">保存する</button>
     </div>
   </section>
 
@@ -217,8 +267,8 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
       <div id="results"></div>
     </div>
     <div class="card">
-      <p class="note">※ 相関であり、原因の断定ではありません。記録が少ないほど偶然の影響が大きくなります。
-      症状が続く・ひどい場合は皮膚科を受診してください。</p>
+      <p class="note">※ 相関であり、原因の断定ではありません。調べる項目が多いほど、偶然それらしく見える結果が混ざります。
+      同じ傾向が続くか、しばらく試して確かめてください。症状が続く・ひどい場合は皮膚科を受診してください。</p>
     </div>
   </section>
 
@@ -226,12 +276,27 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
     <h1>History.</h1>
     <p class="subtitle">これまでの記録。</p>
     <div class="card"><div id="list"></div></div>
+    <div class="card">
+      <h2>登録した項目</h2>
+      <p class="hint">選択肢から外しても、過去の記録と分析には残ります。</p>
+      <div id="manager"></div>
+    </div>
     <div class="card row">
       <button class="secondary" onclick="exportData()">書き出し(JSON)</button>
       <button class="danger" onclick="clearAll()">全削除</button>
     </div>
   </section>
 </main>
+
+<dialog id="dlg">
+  <h2 id="dlg-title"></h2>
+  <input id="dlg-name" placeholder="名前" onkeydown="if(event.key==='Enter')submitAdd()">
+  <div id="dlg-extra"></div>
+  <div class="row" style="margin-top:6px">
+    <button class="secondary" type="button" onclick="$('dlg').close()">キャンセル</button>
+    <button type="button" onclick="submitAdd()">登録する</button>
+  </div>
+</dialog>
 
 <div id="lightbox" onclick="this.classList.remove('on')"><img id="lb-img" alt=""><p id="lb-cap"></p></div>
 
@@ -243,26 +308,54 @@ label.l { display: block; font-size: 13px; color: #788072; margin: 4px 0 6px; }
 </nav>
 
 <script>
-const KEY = "okemarukun_skin_v1";
-let days = JSON.parse(localStorage.getItem(KEY) || "{}"); // { "YYYY-MM-DD": {...} }
+const KEY = "okemarukun_skin_v1";        // 日ごとの記録（v2形式に自動変換）
+const IKEY = "okemarukun_skin_items_v1"; // 登録した化粧品・ごはん・サプリ
+let days = JSON.parse(localStorage.getItem(KEY) || "{}");
+let items = Object.assign({cos:[], food:[], supp:[]}, JSON.parse(localStorage.getItem(IKEY) || "{}"));
 
 const SYMPTOMS = ["ニキビ","赤み","乾燥","かゆみ","テカリ","ざらつき"];
-// 二値の要因（食事・習慣）
-const FACTORS = [
-  ["sweets","甘いもの"],["oily","脂っこい食事"],["dairy","乳製品"],["spicy","辛いもの"],
-  ["alcohol","お酒"],["lowveg","野菜不足"],["makeup","メイク"],["newcos","新しい化粧品"],
-  ["touch","顔を触った"],["mask","マスク長時間"],["uv","日焼け・紫外線"],
-  ["period","生理前・中"],["exercise","運動"],["skincare","スキンケア丁寧"]
-];
-// 分析対象（派生要因を含む）。good:true は「改善方向」の候補
-const ANALYZE = [
-  ...FACTORS.map(([k,l]) => ({k, label:l, test:d => !!d[k]})),
-  {k:"shortsleep", label:"睡眠不足（6時間未満）", test:d => d.sleep!=null && d.sleep<6, need:"sleep"},
-  {k:"highstress", label:"高ストレス（4以上）", test:d => d.stress>=4, need:"stress"}
-];
+const COS_CATS = ["クレンジング","洗顔料","化粧水","美容液","乳液・クリーム","日焼け止め","下地・ファンデ","メイク（その他）","ヘアケア","その他"];
+const MEALS = [["morning","朝ごはん"],["lunch","昼ごはん"],["dinner","夜ごはん"],["snack","間食・飲み物"]];
+const PERIODS = [["none","なし"],["before","生理前"],["during","生理中"],["after","生理後"]];
+const QUICK_TAGS = [["sweets","甘いもの"],["oily","脂っこい"],["dairy","乳製品"],["spicy","辛いもの"],["alcohol","お酒"],["lowveg","野菜不足"]];
+const ITEM_TAGS = [["sweets","甘いもの"],["oily","脂っこい"],["dairy","乳製品"],["spicy","辛いもの"],["alcohol","お酒"],["carbs","糖質多め"],["caffeine","カフェイン"],["fermented","発酵食品"],["veg","野菜たっぷり"]];
+const ALL_TAGS = [...QUICK_TAGS, ...ITEM_TAGS.filter(([k]) => !QUICK_TAGS.some(q => q[0]===k))];
+const HABITS = [["makeup","メイクをした"],["newcos","新しい化粧品を使い始めた"],["touch","顔を触った"],["mask","マスク長時間"],["uv","日焼け・紫外線"],["exercise","運動"],["skincare","スキンケア丁寧"]];
+const KIND_LABEL = {cos:"化粧品", food:"ごはん", supp:"サプリ"};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ymd = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+const addDays = (s,n) => { const d = new Date(s+"T00:00:00"); d.setDate(d.getDate()+n); return ymd(d); };
+const save = () => localStorage.setItem(KEY, JSON.stringify(days));
+const saveItems = () => localStorage.setItem(IKEY, JSON.stringify(items));
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+const toggle = (set,k) => set.has(k) ? set.delete(k) : set.add(k);
+const newId = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const activeItems = kind => items[kind].filter(i => !i.archived);
+const allItems = () => [...items.cos, ...items.food, ...items.supp];
+const nameOf = id => allItems().find(i => i.id===id)?.name || "(削除済み)";
+function el(tag, cls){ const e = document.createElement(tag); if(cls) e.className = cls; return e; }
+
+// ---- 旧形式の記録を新形式へ変換（フラグ → タグ/習慣/生理）----
+function migrate(){
+  let changed = false;
+  for(const d of Object.values(days)){
+    if(d.v === 2) continue;
+    d.foodTags = QUICK_TAGS.map(t=>t[0]).filter(k => d[k]);
+    d.habits = HABITS.map(h=>h[0]).filter(k => d[k]);
+    d.period = d.period === true ? "during" : "none";
+    [...QUICK_TAGS.map(t=>t[0]), ...HABITS.map(h=>h[0])].forEach(k => delete d[k]);
+    d.v = 2; changed = true;
+  }
+  if(changed) save();
+}
+migrate();
+
+$("today").textContent = new Date().toLocaleDateString("ja-JP",{month:"long",day:"numeric"});
 
 // ---- 写真(IndexedDB) ----
-let photos = {}; // { date: dataURL }
+let photos = {};
 let pendingPhoto; // undefined=変更なし / null=削除 / string=新規
 const idb = new Promise((ok, ng) => {
   const r = indexedDB.open("okemarukun_skin_photos", 1);
@@ -314,16 +407,17 @@ function openPhoto(date){
   $("lightbox").classList.add("on");
 }
 
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const ymd = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
-const addDays = (s,n) => { const d = new Date(s+"T00:00:00"); d.setDate(d.getDate()+n); return ymd(d); };
-const save = () => localStorage.setItem(KEY, JSON.stringify(days));
-const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
-
-$("today").textContent = new Date().toLocaleDateString("ja-JP",{month:"long",day:"numeric"});
-
-let form = {skin:null, stress:null, symptoms:new Set(), factors:new Set()};
+// ---- 記録フォーム ----
+let form = {};
+function resetForm(d = {}){
+  form = {
+    skin: d.skin ?? null, stress: d.stress ?? null, quality: d.sleepq ?? null, period: d.period ?? null,
+    symptoms: new Set(d.symptoms||[]), habits: new Set(d.habits||[]), foodTags: new Set(d.foodTags||[]),
+    meals: Object.fromEntries(MEALS.map(([k]) => [k, new Set((d.meals||{})[k]||[])])),
+    cos: new Set(d.cos||[]), supps: new Set(d.supps||[])
+  };
+}
+resetForm();
 
 function showPage(p){
   document.querySelectorAll(".page").forEach(e=>e.classList.remove("active"));
@@ -337,36 +431,87 @@ function showPage(p){
 
 function buildScale(id, key){
   $(id).innerHTML = [1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${form[key]===n?"on":""}">${n}</button>`).join("");
-  $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{form[key]=+b.dataset.n; buildScale(id,key);});
-}
-function buildChips(id, items, set){
-  $(id).innerHTML = "";
-  items.forEach(([k,l])=>{
-    const c = document.createElement("button");
-    c.type="button"; c.className="chip"+(set.has(k)?" on":""); c.textContent=l;
-    c.onclick=()=>{ set.has(k)?set.delete(k):set.add(k); c.classList.toggle("on"); };
-    $(id).appendChild(c);
+  $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    const n = +b.dataset.n; form[key] = form[key]===n ? null : n; buildScale(id,key);
   });
 }
+function chipRow(parent, entries, isOn, onTap){
+  entries.forEach(([k,l]) => {
+    const c = el("button","chip"+(isOn(k)?" on":"")); c.type = "button"; c.textContent = l;
+    c.onclick = () => { onTap(k); c.classList.toggle("on", isOn(k)); };
+    parent.appendChild(c);
+  });
+}
+function addChip(parent, fn){
+  const c = el("button","chip add"); c.type = "button"; c.textContent = "＋追加"; c.onclick = fn; parent.appendChild(c);
+}
+function renderPeriod(){
+  const p = $("f-period"); p.innerHTML = "";
+  chipRow(p, PERIODS, k => form.period===k, k => { form.period = form.period===k ? null : k; renderPeriod(); });
+}
+function renderPickers(){
+  buildScale("f-skin","skin"); buildScale("f-stress","stress"); buildScale("f-quality","quality");
+  let r = $("f-symptoms"); r.innerHTML = "";
+  chipRow(r, SYMPTOMS.map(s=>[s,s]), k=>form.symptoms.has(k), k=>toggle(form.symptoms,k));
+  renderPeriod();
+  r = $("f-foodtags"); r.innerHTML = "";
+  chipRow(r, QUICK_TAGS, k=>form.foodTags.has(k), k=>toggle(form.foodTags,k));
+  r = $("f-habits"); r.innerHTML = "";
+  chipRow(r, HABITS, k=>form.habits.has(k), k=>toggle(form.habits,k));
+
+  const mw = $("f-meals"); mw.innerHTML = "";
+  MEALS.forEach(([slot,label]) => {
+    const box = el("div","slot"), b = el("b"), row = el("div","chips");
+    b.textContent = label; box.appendChild(b);
+    chipRow(row, activeItems("food").map(i=>[i.id,i.name]), k=>form.meals[slot].has(k), k=>toggle(form.meals[slot],k));
+    addChip(row, () => openAdd("food", slot));
+    box.appendChild(row); mw.appendChild(box);
+  });
+
+  r = $("f-supps"); r.innerHTML = "";
+  chipRow(r, activeItems("supp").map(i=>[i.id,i.name]), k=>form.supps.has(k), k=>toggle(form.supps,k));
+  addChip(r, () => openAdd("supp"));
+
+  const cw = $("f-cos"); cw.innerHTML = "";
+  COS_CATS.forEach(cat => {
+    const list = activeItems("cos").filter(i => i.cat === cat);
+    if(!list.length) return;
+    const s = el("div","sub"); s.textContent = cat; cw.appendChild(s);
+    const row = el("div","chips");
+    chipRow(row, list.map(i=>[i.id,i.name]), k=>form.cos.has(k), k=>toggle(form.cos,k));
+    cw.appendChild(row);
+  });
+  const addRow = el("div","chips"); addChip(addRow, () => openAdd("cos")); cw.appendChild(addRow);
+}
 function loadForm(){
-  const d = days[$("f-date").value] || {};
-  form.skin = d.skin ?? null; form.stress = d.stress ?? null;
-  form.symptoms = new Set(d.symptoms||[]);
-  form.factors = new Set(FACTORS.map(f=>f[0]).filter(k=>d[k]));
-  $("f-sleep").value = d.sleep ?? ""; $("f-memo").value = d.memo || "";
-  buildScale("f-skin","skin"); buildScale("f-stress","stress");
-  buildChips("f-symptoms", SYMPTOMS.map(s=>[s,s]), form.symptoms);
-  buildChips("f-factors", FACTORS, form.factors);
-  pendingPhoto = undefined; showPreview(photos[$("f-date").value]);
+  const date = $("f-date").value, d = days[date] || {};
+  resetForm(d);
+  $("f-sleep").value = d.sleep ?? ""; $("f-bed").value = d.bed || ""; $("f-wake").value = d.wake || "";
+  $("f-memo").value = d.memo || "";
+  pendingPhoto = undefined; showPreview(photos[date]);
+  renderPickers();
+}
+function calcSleep(){
+  const b = $("f-bed").value, w = $("f-wake").value;
+  if(!b || !w) return;
+  const m = x => +x.slice(0,2)*60 + +x.slice(3,5);
+  const mins = (m(w) - m(b) + 1440) % 1440;
+  $("f-sleep").value = Math.round(mins/6)/10;
 }
 async function saveDay(){
   const date = $("f-date").value;
   if(!date) return alert("日付を選んでください");
   if(form.skin==null) return alert("肌の状態を選んでください");
-  const d = {skin:form.skin, symptoms:[...form.symptoms], memo:$("f-memo").value.trim()};
+  const d = {v:2, skin:form.skin, symptoms:[...form.symptoms], memo:$("f-memo").value.trim(),
+    habits:[...form.habits], foodTags:[...form.foodTags],
+    meals:Object.fromEntries(MEALS.map(([k]) => [k,[...form.meals[k]]])),
+    cos:[...form.cos], supps:[...form.supps]};
   if(form.stress!=null) d.stress = form.stress;
+  if(form.quality!=null) d.sleepq = form.quality;
+  if(form.period!=null) d.period = form.period;
   if($("f-sleep").value!=="") d.sleep = +$("f-sleep").value;
-  form.factors.forEach(k=>d[k]=true);
+  if($("f-bed").value) d.bed = $("f-bed").value;
+  if($("f-wake").value) d.wake = $("f-wake").value;
   days[date] = d; save();
   try {
     if(typeof pendingPhoto === "string"){ await idbDo("readwrite", st => st.put(pendingPhoto, date)); photos[date] = pendingPhoto; }
@@ -377,21 +522,93 @@ async function saveDay(){
   showPage("home");
 }
 
+// ---- 項目の登録 ----
+let dlgCtx = null;
+function openAdd(kind, slot){
+  dlgCtx = {kind, slot, tags:new Set()};
+  $("dlg-title").textContent = KIND_LABEL[kind] + "を登録";
+  $("dlg-name").value = "";
+  $("dlg-name").placeholder = {cos:"例: ○○ビタミンC美容液", food:"例: ラーメン、ヨーグルト", supp:"例: ビタミンB群"}[kind];
+  const ex = $("dlg-extra"); ex.innerHTML = "";
+  if(kind==="cos"){
+    const l = el("label","l"); l.textContent = "種類"; ex.appendChild(l);
+    const s = el("select"); s.id = "dlg-cat";
+    COS_CATS.forEach(c => { const o = el("option"); o.textContent = c; s.appendChild(o); });
+    ex.appendChild(s);
+  }
+  if(kind==="food"){
+    const l = el("label","l"); l.textContent = "特徴（当てはまるもの。分析に使います）"; ex.appendChild(l);
+    const row = el("div","chips"); chipRow(row, ITEM_TAGS, k=>dlgCtx.tags.has(k), k=>toggle(dlgCtx.tags,k)); ex.appendChild(row);
+  }
+  $("dlg").showModal(); $("dlg-name").focus();
+}
+function submitAdd(){
+  const name = $("dlg-name").value.trim(), {kind, slot} = dlgCtx;
+  if(!name) return alert("名前を入力してください");
+  const dup = items[kind].find(i => i.name===name && !i.archived);
+  const it = dup || {id:newId(), name};
+  if(!dup){
+    if(kind==="cos") it.cat = $("dlg-cat").value;
+    if(kind==="food") it.tags = [...dlgCtx.tags];
+    items[kind].push(it); saveItems();
+  }
+  if(kind==="cos") form.cos.add(it.id);
+  if(kind==="supp") form.supps.add(it.id);
+  if(kind==="food") form.meals[slot].add(it.id);
+  $("dlg").close(); renderPickers();
+}
+function archiveItem(kind, id){
+  if(!confirm("選択肢から外します（過去の記録と分析には残ります）。よろしいですか？")) return;
+  const it = items[kind].find(i => i.id===id); if(it) it.archived = true;
+  saveItems(); renderPickers(); render();
+}
+function renderManager(){
+  const m = $("manager"); let html = "";
+  for(const kind of ["food","cos","supp"]){
+    const list = activeItems(kind);
+    html += `<div class="sub">${KIND_LABEL[kind]}</div>`;
+    html += list.length ? list.map(i => {
+      const meta = kind==="cos" ? i.cat : kind==="food" ? (i.tags||[]).map(t=>ALL_TAGS.find(a=>a[0]===t)?.[1]).filter(Boolean).join("・") : "";
+      return `<div class="mgr"><span>${esc(i.name)}${meta?` <small style="color:#858b80">${esc(meta)}</small>`:""}</span><button onclick="archiveItem('${kind}','${i.id}')">外す</button></div>`;
+    }).join("") : '<p class="empty">まだありません。記録画面の「＋追加」から登録できます。</p>';
+  }
+  m.innerHTML = html;
+}
+
 // ---- 分析 ----
-// 要因がある日 d の n日後（n=0,1,2）の肌スコアを、要因あり/なしで比較し、最も差が大きい遅延を採用
+const lateBed = t => +t.slice(0,2) < 6;
+const mealIds = d => new Set(Object.values(d.meals||{}).flat());
+function tagsOf(d){
+  const s = new Set(d.foodTags||[]);
+  mealIds(d).forEach(id => (items.food.find(x=>x.id===id)?.tags||[]).forEach(t => s.add(t)));
+  return s;
+}
+function buildFactors(){
+  const F = [];
+  F.push({group:"睡眠", label:"睡眠不足（6時間未満）", ok:d=>d.sleep!=null, test:d=>d.sleep<6});
+  F.push({group:"睡眠", label:"就寝が遅い（0〜6時）", ok:d=>!!d.bed, test:d=>lateBed(d.bed)});
+  F.push({group:"睡眠", label:"睡眠の質が低い（1〜2）", ok:d=>d.sleepq!=null, test:d=>d.sleepq<=2});
+  F.push({group:"生活", label:"高ストレス（4以上）", ok:d=>d.stress!=null, test:d=>d.stress>=4});
+  PERIODS.filter(([k])=>k!=="none").forEach(([k,l]) => F.push({group:"生理", label:l, ok:d=>d.period!=null, test:d=>d.period===k}));
+  HABITS.forEach(([k,l]) => F.push({group:"生活", label:l, ok:()=>true, test:d=>(d.habits||[]).includes(k)}));
+  ALL_TAGS.forEach(([k,l]) => F.push({group:"ごはん", label:l+"（傾向）", ok:()=>true, test:d=>tagsOf(d).has(k)}));
+  items.food.forEach(i => F.push({group:"ごはん", label:i.name, ok:d=>mealIds(d).size>0, test:d=>mealIds(d).has(i.id)}));
+  items.cos.forEach(i => F.push({group:"化粧品", label:i.name, ok:d=>(d.cos||[]).length>0, test:d=>(d.cos||[]).includes(i.id)}));
+  items.supp.forEach(i => F.push({group:"サプリ", label:i.name, ok:()=>true, test:d=>(d.supps||[]).includes(i.id)}));
+  return F;
+}
 function analyze(){
-  const dates = Object.keys(days).sort();
-  const out = [];
-  for(const f of ANALYZE){
+  const dates = Object.keys(days).sort(), out = [];
+  for(const f of buildFactors()){
     let best = null;
     for(const lag of [0,1,2]){
-      const withF=[], without=[];
+      const withF = [], without = [];
       for(const date of dates){
         const d = days[date];
-        if(f.need && d[f.need]==null) continue;
+        if(!f.ok(d)) continue;
         const next = days[addDays(date, lag)];
         if(!next) continue;
-        (f.test(d)?withF:without).push(next.skin);
+        (f.test(d) ? withF : without).push(next.skin);
       }
       if(withF.length<3 || without.length<3) continue;
       const diff = mean(withF)-mean(without);
@@ -401,25 +618,23 @@ function analyze(){
   }
   return out.sort((a,b)=>b.diff-a.diff);
 }
-const lagText = n => n===0?"当日":`${n}日後`;
+const lagText = n => n===0 ? "当日" : `${n}日後`;
 function confidence(r){
   const n = Math.min(r.nw, r.nwo);
   if(n>=7 && Math.abs(r.diff)>=0.8) return ["高め","good"];
-  if(n>=4 && Math.abs(r.diff)>=0.5) return ["中","" ];
+  if(n>=4 && Math.abs(r.diff)>=0.5) return ["中",""];
   return ["参考程度",""];
 }
 function renderResults(){
-  const n = Object.keys(days).length;
-  const res = analyze();
+  const n = Object.keys(days).length, res = analyze();
   if(!res.length){
-    $("results").innerHTML = `<p class="empty">分析にはもう少し記録が必要です（現在${n}日分）。各要因が「ある日」「ない日」それぞれ3日以上あると表示されます。目安は2週間以上の連続記録です。</p>`;
+    $("results").innerHTML = `<p class="empty">分析にはもう少し記録が必要です（現在${n}日分）。各項目が「ある日」「ない日」それぞれ3日以上あると表示されます。目安は2週間以上の連続記録です。</p>`;
     return;
   }
   const bad = res.filter(r=>r.diff>=0.3), better = res.filter(r=>r.diff<=-0.3).reverse();
   const row = (r, positive) => {
-    const [c, cls] = confidence(r);
-    const w = Math.min(100, Math.abs(r.diff)/2*100);
-    return `<div class="result"><div class="top"><strong>${esc(r.label)}</strong>
+    const [c, cls] = confidence(r), w = Math.min(100, Math.abs(r.diff)/2*100);
+    return `<div class="result"><div class="top"><strong>${esc(r.label)}<span class="grp">${r.group}</span></strong>
       <span class="${cls}">信頼度: ${c}</span></div>
       <div class="bar"><i class="${positive?"":"low"}" style="width:${w}%"></i></div>
       <div class="note">${lagText(r.lag)}の肌スコア ${r.mw.toFixed(1)}（あり・${r.nw}日）vs ${r.mwo.toFixed(1)}（なし・${r.nwo}日）／差 ${r.diff>0?"+":""}${r.diff.toFixed(1)}</div></div>`;
@@ -429,6 +644,31 @@ function renderResults(){
     (better.length ? `<p class="note" style="margin-top:18px"><span class="tag" style="background:#e3ecdf;color:#536d51">改善と関連</span>肌が良かった要因</p>${better.map(r=>row(r,false)).join("")}` : "");
 }
 
+// ---- 表示 ----
+function historyHTML(k){
+  const d = days[k], lines = [];
+  const sl = [];
+  if(d.sleep!=null) sl.push(`睡眠${d.sleep}h`);
+  if(d.bed && d.wake) sl.push(`${d.bed}→${d.wake}`);
+  if(d.sleepq!=null) sl.push(`質${d.sleepq}`);
+  if(sl.length) lines.push("😴 " + sl.join(" "));
+  const pl = PERIODS.find(p=>p[0]===d.period);
+  if(pl && d.period!=="none") lines.push("🩸 " + pl[1]);
+  const meals = MEALS.map(([s,l]) => (d.meals?.[s]||[]).length ? `${l.replace("ごはん","")}:${d.meals[s].map(nameOf).join("、")}` : "").filter(Boolean);
+  const tags = (d.foodTags||[]).map(t => ALL_TAGS.find(a=>a[0]===t)?.[1]).filter(Boolean);
+  if(meals.length) lines.push("🍚 " + meals.join(" / "));
+  if(tags.length) lines.push("🍚 " + tags.join("・"));
+  if((d.supps||[]).length) lines.push("💊 " + d.supps.map(nameOf).join("、"));
+  if((d.cos||[]).length) lines.push("🧴 " + d.cos.map(nameOf).join("、"));
+  const hb = (d.habits||[]).map(h => HABITS.find(a=>a[0]===h)?.[1]).filter(Boolean);
+  if(d.stress!=null) hb.unshift("ストレス"+d.stress);
+  if(hb.length) lines.push("🌿 " + hb.join("・"));
+  if(d.memo) lines.push(d.memo);
+  const th = photos[k] ? `<img class="thumb" src="${photos[k]}" alt="" onclick="openPhoto('${k}')">` : "";
+  return `<div class="entry">${th}<small>${k}</small><p><span class="category">肌 ${d.skin}/5</span> ${(d.symptoms||[]).map(esc).join("・")}</p>
+    <p class="note">${lines.map(esc).join("<br>")}</p>
+    <button onclick="editDay('${k}')">編集</button> <button onclick="delDay('${k}')">削除</button></div>`;
+}
 function render(){
   const keys = Object.keys(days).sort().reverse();
   $("count").textContent = keys.length;
@@ -438,47 +678,52 @@ function render(){
   $("trend").innerHTML = keys.length ? keys.slice(0,14).reverse().map(k=>{
     const s=days[k].skin; return `<div style="display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0"><span style="width:44px;color:#858b80">${k.slice(5)}</span><div class="bar" style="flex:1;margin:0"><i class="${s<=2?"low":""}" style="width:${s*20}%"></i></div><span>${s}</span></div>`;
   }).join("") : '<p class="empty">まだ記録がありません。</p>';
-  $("list").innerHTML = keys.length ? keys.map(k=>{
-    const d = days[k];
-    const fs = FACTORS.filter(([f])=>d[f]).map(([,l])=>l);
-    if(d.sleep!=null) fs.unshift(`睡眠${d.sleep}h`);
-    if(d.stress!=null) fs.unshift(`ストレス${d.stress}`);
-    const th = photos[k] ? `<img class="thumb" src="${photos[k]}" alt="" onclick="openPhoto('${k}')">` : "";
-    return `<div class="entry">${th}<small>${k}</small><p><span class="category">肌 ${d.skin}/5</span> ${(d.symptoms||[]).map(esc).join("・")}</p>
-      <p class="note">${fs.map(esc).join("・")}${d.memo?"<br>"+esc(d.memo):""}</p>
-      <button onclick="editDay('${k}')">編集</button> <button onclick="delDay('${k}')">削除</button></div>`;
-  }).join("") : '<p class="empty">まだ記録がありません。</p>';
+  $("list").innerHTML = keys.length ? keys.map(historyHTML).join("") : '<p class="empty">まだ記録がありません。</p>';
   const pk = Object.keys(photos).sort().reverse().slice(0,12);
   $("gallery").innerHTML = pk.length ? pk.map(k=>`<figure><img src="${photos[k]}" alt="" onclick="openPhoto('${k}')">${k.slice(5)}<br>肌 ${days[k]?.skin ?? "-"}</figure>`).join("") : '<p class="empty">写真はまだありません。記録画面から追加できます。</p>';
+  renderManager();
   renderResults();
 }
-function editDay(k){ showPage("record"); $("f-date").value=k; loadForm(); }
+function editDay(k){ showPage("record"); $("f-date").value = k; loadForm(); }
 function delDay(k){ if(confirm(k+" の記録を削除しますか？")){ delete days[k]; save(); delete photos[k]; idbDo("readwrite", st=>st.delete(k)).catch(()=>{}); render(); } }
-function clearAll(){ if(confirm("すべての記録を削除します。よろしいですか？")){ days={}; save(); photos={}; idbDo("readwrite", st=>st.clear()).catch(()=>{}); render(); } }
-function exportData(){
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(days,null,2)],{type:"application/json"}));
-  a.download="skin-diary.json"; a.click();
+function clearAll(){
+  if(!confirm("すべての記録と写真を削除します。よろしいですか？（登録した項目は残ります）")) return;
+  days = {}; save(); photos = {}; idbDo("readwrite", st=>st.clear()).catch(()=>{});
+  ["cos","food","supp"].forEach(k => items[k] = items[k].filter(i => !i.sample)); saveItems();
+  render();
 }
-// デモ用: 「睡眠不足・甘いもの→翌日〜翌々日に悪化」という傾向を持つ30日分
+function exportData(){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({days, items}, null, 2)], {type:"application/json"}));
+  a.download = "skin-diary.json"; a.click();
+}
+
+// デモ用: 睡眠不足・ケーキ・新しい日焼け止め→翌日に悪化、サプリ→改善の傾向を持つ30日分
 function loadSample(){
-  if(Object.keys(days).length && !confirm("既存の記録にサンプルを上書き追加します。よろしいですか？")) return;
+  if(!confirm("サンプルの記録と項目を追加します（既存の同じ日付の記録は上書き）。よろしいですか？")) return;
+  const mk = (kind, name, extra) => { let it = items[kind].find(i=>i.name===name); if(!it){ it = {id:newId(), name, sample:true, ...extra}; items[kind].push(it); } return it.id; };
+  const cake = mk("food","ケーキ",{tags:["sweets","carbs"]}), ramen = mk("food","ラーメン",{tags:["oily","carbs"]});
+  const rice = mk("food","ごはん定食",{tags:["veg"]});
+  const sun = mk("cos","新しい日焼け止め",{cat:"日焼け止め"}), toner = mk("cos","いつもの化粧水",{cat:"化粧水"});
+  const vit = mk("supp","ビタミンB群",{});
   let seed = 7; const rnd = () => (seed = (seed*16807)%2147483647)/2147483647;
   const today = ymd(new Date()), arr = [];
   for(let i=29;i>=0;i--){
-    const d = {}; const date = addDays(today,-i);
-    d.sleep = Math.round((4.5+rnd()*4)*2)/2; d.stress = 1+Math.floor(rnd()*5);
-    if(rnd()<.4) d.sweets=true; if(rnd()<.3) d.oily=true; if(rnd()<.25) d.alcohol=true;
-    if(rnd()<.3) d.makeup=true; if(rnd()<.2) d.touch=true;
-    arr.push([date,d]);
+    const d = {v:2, habits:[], foodTags:[], cos:[toner], supps:[], symptoms:[], memo:"", meals:{morning:[],lunch:[rice],dinner:[],snack:[]}};
+    d.sleep = Math.round((4.5+rnd()*4)*2)/2; d.sleepq = 1+Math.floor(rnd()*5); d.stress = 1+Math.floor(rnd()*5);
+    d.period = "none";
+    if(rnd()<.35) d.meals.snack.push(cake); if(rnd()<.3) d.meals.dinner.push(ramen);
+    if(rnd()<.3) d.cos.push(sun); if(rnd()<.4) d.supps.push(vit);
+    if(rnd()<.25) d.foodTags.push("alcohol"); if(rnd()<.2) d.habits.push("touch");
+    arr.push([addDays(today,-i), d]);
   }
-  arr.forEach(([date,d],i)=>{
-    const p = arr[i-1]?.[1] || {}; let s = 2 + (rnd()-.5);
-    if(p.sleep<6) s+=1.3; if(p.sweets) s+=.8; if(p.stress>=4) s+=.3;
-    d.skin = Math.max(1,Math.min(5,Math.round(s))); d.symptoms = d.skin>=4?["ニキビ"]:[]; d.memo="";
-    days[date]=d;
+  arr.forEach(([date,d],i) => {
+    const p = arr[i-1]?.[1]; let s = 2 + (rnd()-.5);
+    if(p){ if(p.sleep<6) s+=1.3; if(p.meals.snack.includes(cake)) s+=.8; if(p.cos.includes(sun)) s+=.9; if(p.supps.includes(vit)) s-=.5; }
+    d.skin = Math.max(1,Math.min(5,Math.round(s))); if(d.skin>=4) d.symptoms = ["ニキビ"];
+    days[date] = d;
   });
-  save(); render(); showPage("analysis");
+  save(); saveItems(); render(); showPage("analysis");
 }
 render();
 loadPhotos().catch(()=>{});
