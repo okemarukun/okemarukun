@@ -284,6 +284,19 @@ dialog::backdrop { background: #0006; }
       <p class="hint">選択肢から外しても、過去の記録と分析には残ります。</p>
       <div id="manager"></div>
     </div>
+    <div class="card">
+      <h2>楽天市場の商品検索（任意）</h2>
+      <p class="hint">日本の商品をもっと探せます。楽天ウェブサービスでアプリを登録して、アプリIDとアクセスキーを入力してください。登録のとき「許可するWebサイト」に <b>https://okemarukun.github.io</b> を指定します。キーはこの端末のブラウザにだけ保存され、楽天への検索以外には使いません。</p>
+      <label class="l">アプリID（applicationId）</label>
+      <input id="rk-app" autocomplete="off" spellcheck="false">
+      <label class="l">アクセスキー（accessKey）</label>
+      <input id="rk-key" type="password" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button class="secondary" onclick="saveRakuten()">保存</button>
+        <button class="danger" onclick="clearRakuten()">削除</button>
+      </div>
+      <p class="note" id="rk-state" style="margin-top:10px"></p>
+    </div>
     <div class="card row">
       <button class="secondary" onclick="exportData()">書き出し(JSON)</button>
       <button class="danger" onclick="clearAll()">全削除</button>
@@ -302,6 +315,7 @@ dialog::backdrop { background: #0006; }
     </div>
     <p class="hint" id="dlg-msg"></p>
     <div id="dlg-results"></div>
+    <p class="hint" id="dlg-credit"></p>
   </div>
   <label class="l">登録名</label>
   <input id="dlg-name" placeholder="名前" onkeydown="if(event.key==='Enter')submitAdd()">
@@ -569,7 +583,8 @@ function openAdd(kind, slot){
   $("dlg-search").style.display = searchable ? "" : "none";
   $("dlg-q").value = ""; $("dlg-results").innerHTML = "";
   $("dlg-scan").style.display = ("BarcodeDetector" in window) ? "" : "none";
-  $("dlg-msg").textContent = kind==="cos" ? "Open Beauty Facts・Open Products Facts を同時に検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は各サービスに送信されます。" : "Open Food Facts を同時に検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は各サービスに送信されます。";
+  $("dlg-msg").textContent = kind==="cos" ? "Open Beauty Facts・Open Products Facts を同時に検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は各サービスに送信されます。" : "Open Food Facts を同時に検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は各サービスに送信されます。"
+  ;$("dlg-msg").textContent += rakutenKeys() ? "楽天市場も検索します。" : "楽天市場も使うには、履歴画面でキーを設定してください。";
   const ex = $("dlg-extra"); ex.innerHTML = "";
   if(kind==="cos"){
     const l = el("label","l"); l.textContent = "種類"; ex.appendChild(l);
@@ -630,9 +645,31 @@ const offSearch = async q => {
   const j = await fetchJSON(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=10&fields=code,product_name,brands,ingredients_text`);
   return (j.hits||[]).map(p => productInfo(p, "Open Food Facts"));
 };
+// 楽天市場商品検索（任意。キーは端末内のみ保存）
+const RKEY = "okemarukun_skin_rakuten_v1";
+const rakutenKeys = () => { try { const k = JSON.parse(localStorage.getItem(RKEY)||"null"); return k && k.app && k.key ? k : null; } catch(e){ return null; } };
+const cleanTitle = t => t.replace(/【[^】]*】|［[^］]*］|\[[^\]]*\]|★[^★]*★/g," ").replace(/[\s\u3000]+/g," ").trim().slice(0,60);
+const rakutenSearch = async q => {
+  const k = rakutenKeys(); if(!k) return [];
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
+  try {
+    const r = await fetch(`https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601?applicationId=${encodeURIComponent(k.app)}&accessKey=${encodeURIComponent(k.key)}&keyword=${encodeURIComponent(q)}&hits=10&format=json&formatVersion=2`, {signal:c.signal});
+    if(r.status===404) return []; // 該当なし
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok){
+      const e = new Error(j?.errors?.errorMessage || r.status);
+      e.user = (r.status===400 || r.status===403) ? "楽天: アプリID・アクセスキー・許可サイトの設定を確認してください" : "楽天: 混み合っています。少し待ってからもう一度試してください";
+      throw e;
+    }
+    return (j.Items || j.items || []).map(x => x.Item || x).map(i => {
+      const name = cleanTitle(String(i.itemName || ""));
+      return name ? {name, brand:"", source:"楽天市場" + (i.shopName ? "・" + i.shopName : "") + (i.itemPrice ? `・¥${i.itemPrice}` : ""), ingredients:"", barcode:"", rakuten:true} : null;
+    });
+  } finally { clearTimeout(t); }
+};
 const SOURCES = {
-  cos:  [legacySearch(DB.obfjp,"Open Beauty Facts"), legacySearch(DB.obf,"Open Beauty Facts"), legacySearch(DB.opf,"Open Products Facts")],
-  food: [offSearch, legacySearch(DB.offjp,"Open Food Facts"), legacySearch(DB.off,"Open Food Facts")]
+  cos:  [legacySearch(DB.obfjp,"Open Beauty Facts"), legacySearch(DB.obf,"Open Beauty Facts"), legacySearch(DB.opf,"Open Products Facts"), rakutenSearch],
+  food: [offSearch, legacySearch(DB.offjp,"Open Food Facts"), legacySearch(DB.off,"Open Food Facts"), rakutenSearch]
 };
 SOURCES.supp = SOURCES.food;
 const BARCODE_ORDER = {cos:["obf","opf","off"], food:["off","obf","opf"], supp:["off","obf","opf"]};
@@ -649,21 +686,26 @@ async function searchProduct(){
   const q = $("dlg-q").value.trim(), {kind} = dlgCtx, box = $("dlg-results");
   if(!q) return;
   box.innerHTML = ""; $("dlg-msg").textContent = "検索中…";
-  let found = [], failed = 0;
+  let found = [], failed = 0; const notes = [];
+  $("dlg-credit").textContent = "";
   if(/^\d{8,14}$/.test(q)) found = await lookupBarcode(kind, q);
   else {
     const rs = await Promise.allSettled(SOURCES[kind].map(f => f(q)));
     const seen = new Set();
-    rs.forEach(r => { if(r.status==="rejected"){ failed++; return; }
+    rs.forEach(r => { if(r.status==="rejected"){ failed++; if(r.reason?.user) notes.push(r.reason.user); return; }
       r.value.filter(Boolean).forEach(x => { const key = x.barcode || x.name; if(!seen.has(key)){ seen.add(key); found.push(x); } }); });
     if(failed===rs.length){
-      $("dlg-msg").textContent = "検索できませんでした。通信を確認するか、下の「登録名」に手入力してください。"; return;
+      $("dlg-msg").textContent = "検索できませんでした。通信を確認するか、下の「登録名」に手入力してください。" + notes.join(" "); return;
     }
   }
   dlgCtx.results = found.slice(0, 20);
   $("dlg-msg").textContent = dlgCtx.results.length
-    ? "候補をタップすると登録名に入ります。" + (failed ? `（${failed}件の検索先につながりませんでした）` : "")
-    : "見つかりませんでした。下の「登録名」に手入力して登録できます。";
+    ? "候補をタップすると登録名に入ります。" + (failed ? `（${failed}件の検索先につながりませんでした）` : "") + notes.join(" ")
+    : "見つかりませんでした。下の「登録名」に手入力して登録できます。" + (failed ? `（${failed}件の検索先につながりませんでした）` : "") + notes.join(" ");
+  if(dlgCtx.results.some(r => r.rakuten)){
+    const a = el("a"); a.href = "https://developers.rakuten.com/"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Supported by Rakuten Developers";
+    $("dlg-credit").appendChild(a);
+  }
   dlgCtx.results.forEach((r, i) => {
     const d = el("div","res"); d.onclick = () => pickResult(i);
     const b = el("b"); b.textContent = r.name; d.appendChild(b);
@@ -697,6 +739,17 @@ function stopScan(){
   if(scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
   if($("scan").open) $("scan").close();
 }
+function renderRakuten(){
+  const k = rakutenKeys();
+  $("rk-state").textContent = k ? "設定済みです。商品検索に楽天市場が加わります。" : "未設定です。";
+  $("rk-app").value = k ? k.app : ""; $("rk-key").value = k ? k.key : "";
+}
+function saveRakuten(){
+  const app = $("rk-app").value.trim(), key = $("rk-key").value.trim();
+  if(!app || !key) return alert("アプリIDとアクセスキーの両方を入力してください");
+  localStorage.setItem(RKEY, JSON.stringify({app, key})); renderRakuten(); alert("保存しました");
+}
+function clearRakuten(){ localStorage.removeItem(RKEY); renderRakuten(); }
 function editIngredients(id){
   const it = items.cos.find(i => i.id===id); if(!it) return;
   const v = prompt("成分（カンマ区切り。空にすると削除）", it.ingredients || "");
@@ -837,6 +890,7 @@ function render(){
   const pk = Object.keys(photos).sort().reverse().slice(0,12);
   $("gallery").innerHTML = pk.length ? pk.map(k=>`<figure><img src="${photos[k]}" alt="" onclick="openPhoto('${k}')">${k.slice(5)}<br>肌 ${days[k]?.skin ?? "-"}</figure>`).join("") : '<p class="empty">写真はまだありません。記録画面から追加できます。</p>';
   renderManager();
+  renderRakuten();
   renderResults();
 }
 function editDay(k){ showPage("record"); $("f-date").value = k; loadForm(); }
