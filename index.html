@@ -569,7 +569,7 @@ function openAdd(kind, slot){
   $("dlg-search").style.display = searchable ? "" : "none";
   $("dlg-q").value = ""; $("dlg-results").innerHTML = "";
   $("dlg-scan").style.display = ("BarcodeDetector" in window) ? "" : "none";
-  $("dlg-msg").textContent = kind==="cos" ? "Open Beauty Facts から検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は同サービスに送信されます。" : "Open Food Facts から検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は同サービスに送信されます。";
+  $("dlg-msg").textContent = kind==="cos" ? "Open Beauty Facts・Open Products Facts を同時に検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は各サービスに送信されます。" : "Open Food Facts を同時に検索します。日本の商品は載っていないことがあります（その場合は下に手入力）。検索語は各サービスに送信されます。";
   const ex = $("dlg-extra"); ex.innerHTML = "";
   if(kind==="cos"){
     const l = el("label","l"); l.textContent = "種類"; ex.appendChild(l);
@@ -606,44 +606,70 @@ function submitAdd(){
 
 // ---- 商品検索（Open Beauty Facts / Open Food Facts）とバーコード ----
 const FIELDS = "code,product_name,product_name_ja,brands,ingredients_text,ingredients_text_ja";
-const apiBase = kind => kind==="cos" ? "https://world.openbeautyfacts.org" : "https://world.openfoodfacts.org";
+const DB = {obf:"https://world.openbeautyfacts.org", obfjp:"https://jp.openbeautyfacts.org", opf:"https://world.openproductsfacts.org",
+            off:"https://world.openfoodfacts.org", offjp:"https://jp.openfoodfacts.org"};
 async function fetchJSON(url){
   const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
-  try { const r = await fetch(url, {signal:c.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); }
+  try { const r = await fetch(url, {signal:c.signal}); if(!r.ok && r.status!==404) throw new Error(r.status); return await r.json(); }
   finally { clearTimeout(t); }
 }
-function productInfo(p){
+const cleanBrand = b => (Array.isArray(b) ? b : String(b||"").split(",")).map(x => String(x).replace(/^[a-z]{2}:/i,"").trim()).filter(Boolean)[0] || "";
+function productInfo(p, source){
   const pn = (p.product_name_ja || p.product_name || "").trim();
   if(!pn) return null;
-  const brand = (p.brands || "").split(",")[0].trim();
-  return {name: brand && !pn.includes(brand) ? `${brand} ${pn}` : pn, brand,
-    ingredients: (p.ingredients_text_ja || p.ingredients_text || "").trim(), barcode: p.code || ""};
+  const brand = cleanBrand(p.brands);
+  return {name: brand && !pn.includes(brand) ? `${brand} ${pn}` : pn, brand, source,
+    ingredients: (p.ingredients_text_ja || p.ingredients_text || "").trim(), barcode: String(p.code || "")};
+}
+// 検索先（名前検索）。種類ごとに複数を同時に引いて結果をまとめる
+const legacySearch = (base, label) => async q => {
+  const j = await fetchJSON(`${base}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10&fields=${FIELDS}`);
+  return (j.products||[]).map(p => productInfo(p, label));
+};
+const offSearch = async q => {
+  const j = await fetchJSON(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=10&fields=code,product_name,brands,ingredients_text`);
+  return (j.hits||[]).map(p => productInfo(p, "Open Food Facts"));
+};
+const SOURCES = {
+  cos:  [legacySearch(DB.obfjp,"Open Beauty Facts"), legacySearch(DB.obf,"Open Beauty Facts"), legacySearch(DB.opf,"Open Products Facts")],
+  food: [offSearch, legacySearch(DB.offjp,"Open Food Facts"), legacySearch(DB.off,"Open Food Facts")]
+};
+SOURCES.supp = SOURCES.food;
+const BARCODE_ORDER = {cos:["obf","opf","off"], food:["off","obf","opf"], supp:["off","obf","opf"]};
+async function lookupBarcode(kind, code){
+  for(const k of BARCODE_ORDER[kind]){
+    try {
+      const j = await fetchJSON(`${DB[k]}/api/v2/product/${code}.json?fields=${FIELDS}`);
+      if(j.status===1 && j.product){ const r = productInfo(j.product, k==="obf"?"Open Beauty Facts":k==="opf"?"Open Products Facts":"Open Food Facts"); if(r) return [r]; }
+    } catch(e){}
+  }
+  return [];
 }
 async function searchProduct(){
   const q = $("dlg-q").value.trim(), {kind} = dlgCtx, box = $("dlg-results");
   if(!q) return;
   box.innerHTML = ""; $("dlg-msg").textContent = "検索中…";
-  try {
-    const base = apiBase(kind);
-    let prods;
-    if(/^\d{8,14}$/.test(q)){
-      const j = await fetchJSON(`${base}/api/v2/product/${q}.json?fields=${FIELDS}`);
-      prods = j.status===1 && j.product ? [j.product] : [];
-    } else {
-      const j = await fetchJSON(`${base}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10&fields=${FIELDS}`);
-      prods = j.products || [];
+  let found = [], failed = 0;
+  if(/^\d{8,14}$/.test(q)) found = await lookupBarcode(kind, q);
+  else {
+    const rs = await Promise.allSettled(SOURCES[kind].map(f => f(q)));
+    const seen = new Set();
+    rs.forEach(r => { if(r.status==="rejected"){ failed++; return; }
+      r.value.filter(Boolean).forEach(x => { const key = x.barcode || x.name; if(!seen.has(key)){ seen.add(key); found.push(x); } }); });
+    if(failed===rs.length){
+      $("dlg-msg").textContent = "検索できませんでした。通信を確認するか、下の「登録名」に手入力してください。"; return;
     }
-    dlgCtx.results = prods.map(productInfo).filter(Boolean);
-    $("dlg-msg").textContent = dlgCtx.results.length ? "候補をタップすると登録名に入ります。" : "見つかりませんでした。下の「登録名」に手入力して登録できます。";
-    dlgCtx.results.forEach((r, i) => {
-      const d = el("div","res"); d.onclick = () => pickResult(i);
-      const b = el("b"); b.textContent = r.name; d.appendChild(b);
-      const sm = el("small"); sm.textContent = (r.barcode ? r.barcode : "") + (r.ingredients ? "　成分あり" : ""); d.appendChild(sm);
-      box.appendChild(d);
-    });
-  } catch(e){
-    $("dlg-msg").textContent = "検索できませんでした。通信を確認するか、下の「登録名」に手入力してください。";
   }
+  dlgCtx.results = found.slice(0, 20);
+  $("dlg-msg").textContent = dlgCtx.results.length
+    ? "候補をタップすると登録名に入ります。" + (failed ? `（${failed}件の検索先につながりませんでした）` : "")
+    : "見つかりませんでした。下の「登録名」に手入力して登録できます。";
+  dlgCtx.results.forEach((r, i) => {
+    const d = el("div","res"); d.onclick = () => pickResult(i);
+    const b = el("b"); b.textContent = r.name; d.appendChild(b);
+    const sm = el("small"); sm.textContent = [r.barcode, r.ingredients ? "成分あり" : "", r.source].filter(Boolean).join("　"); d.appendChild(sm);
+    box.appendChild(d);
+  });
 }
 function pickResult(i){
   const r = dlgCtx.results[i]; if(!r) return;
